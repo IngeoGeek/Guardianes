@@ -1,4 +1,4 @@
-const VERSION = 'guardianes-1.1-r01';
+const VERSION = 'guardianes-1.1-r02';
 const ASSETS = [
   './',
   './index.html',
@@ -47,7 +47,9 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     (async () => {
       const c = await caches.open(VERSION);
-      const file = await c.match(req, { ignoreSearch: true });
+      // Only our immutable public assets are in this cache. Media requests can
+      // change Accept-Encoding when seeking on GitHub Pages.
+      const file = await c.match(req, { ignoreSearch: true, ignoreVary: true });
       if (!file) return fetch(req);
       // Safari and mobile Chromium can request media in byte ranges even when offline.
       const range = req.headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/);
@@ -63,7 +65,7 @@ self.addEventListener('fetch', (e) => {
       return new Response(data.slice(a, z + 1), {
         status: 206,
         headers: {
-          'Content-Type': file.headers.get('content-type'),
+          'Content-Type': req.url.includes('.mp3') ? 'audio/mpeg' : file.headers.get('content-type'),
           'Content-Range': `bytes ${a}-${z}/${data.byteLength}`,
           'Content-Length': String(z - a + 1),
           'Accept-Ranges': 'bytes',
