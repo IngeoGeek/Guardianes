@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Guardianes de las Dimensiones",
+  "short_name": "Guardianes",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1531",
+  "theme_color": "#0c1531",
+  "description": "El despertar de los siete núcleos. Una aventura 3D con Solovino en Lumaria.",
+  "lang": "es-CO",
+  "icons": [
+    { "src": "art/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "art/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ],
+  "categories": ["games", "entertainment"]
+}

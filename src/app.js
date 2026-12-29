@@ -1,0 +1,1142 @@
+import {
+  heroes,
+  hair,
+  colors,
+  defaults,
+  neighbors,
+  creatures,
+  perks,
+  newHero,
+  fresh,
+  level,
+  rank,
+  hoops,
+  chests,
+  coins,
+} from './data.js';
+import { Game, clamp, dist } from './game.js';
+import { ic, button as btn, orb, face } from './icons.js';
+import * as guide from './guide.js';
+import { effect, audioStart } from './sound.js';
+
+const $ = (id) => document.getElementById(id),
+  cover = $('cover'),
+  hud = $('hud'),
+  layer = $('overlay'),
+  canvas = $('game');
+const storeKey = 'guardianes.1.',
+  key = (i) => storeKey + 'save.' + i;
+function get(k, def = null) {
+  try {
+    return JSON.parse(localStorage.getItem(k)) ?? def;
+  } catch {
+    return def;
+  }
+}
+function put(k, v) {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+    return true;
+  } catch {
+    return false;
+  }
+}
+let opts = {
+  ...defaults,
+  motion: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  ...get(storeKey + 'opts', {}),
+};
+let slots = [0, 1, 2, 3, 4].map((i) => get(key(i))),
+  idx = 0,
+  mode = 'title',
+  draft,
+  game,
+  view,
+  loading,
+  dirty = true,
+  deferInstall,
+  gamepad = false,
+  notice,
+  cacheKey = '',
+  currentFrame = 0;
+let flashTimer,
+  seq,
+  sessionTime = 0,
+  sceneTime = 0;
+const coarse = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
+const playing = () => mode === 'world';
+const current = () => game?.p;
+function syncOptions() {
+  document.body.classList.toggle('still', !opts.motion);
+  document.body.classList.toggle('mobile', opts.touch === 'on' || (opts.touch === 'auto' && coarse));
+  $('tools').innerHTML =
+    orb('sound', opts.music ? 'Silenciar música' : 'Activar música', opts.music ? 'speaker' : 'muted') +
+    orb('full', 'Pantalla completa', 'full') +
+    orb('settings', 'Configuración', 'gear');
+  const install = document.querySelector('.install');
+  install.innerHTML = ic('download') + 'Instalar';
+  install.hidden = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  put(storeKey + 'opts', opts);
+  view?.resize();
+  dirty = true;
+}
+function toast(s) {
+  clearTimeout(notice);
+  $('toast').innerHTML = s;
+  $('toast').hidden = false;
+  notice = setTimeout(() => ($('toast').hidden = true), 2450);
+}
+function save() {
+  if (!game) return;
+  const p = current();
+  p.saved = Date.now();
+  slots[idx] = p;
+  if (!put(key(idx), p) && !game.warned) {
+    game.warned = true;
+    toast('Sin espacio para guardar. La partida durará solo esta sesión.');
+  }
+}
+function title() {
+  if (game) save();
+  game = null;
+  mode = 'title';
+  canvas.hidden = true;
+  cover.hidden = false;
+  hud.hidden = layer.hidden = $('film').hidden = $('toast').hidden = true;
+  layer.innerHTML = '';
+  cover.inert = false;
+  reset();
+  let last = slots.some(Boolean);
+  $('menu').innerHTML =
+    btn(last ? 'continue' : 'new', last ? 'Continuar' : 'Nueva partida', 'play', 'mainplay') +
+    `<div class="bar">${btn('slots', 'Partidas', 'file', 'soft')}${btn('book', 'Códice', 'book', 'soft')}</div>`;
+  syncOptions();
+}
+function panel(id, title, html, { wide = false, close = 'back', type = '', tag = '' } = {}) {
+  const last =
+    mode === id && document.activeElement?.closest('#overlay') ? document.activeElement.dataset.act : '';
+  mode = id;
+  reset();
+  clearTimeout(flashTimer);
+  cover.inert = true;
+  hud.hidden = true;
+  layer.hidden = false;
+  layer.className = type;
+  layer.innerHTML = `<section role="dialog" aria-modal="true" aria-label="${title || 'Diálogo'}" class="${type === 'talk' ? 'dialog' : 'sheet'} ${wide ? 'wide' : ''}">${close ? '<div class="close">' + orb(close, 'Volver', 'x') + '</div>' : ''}${tag ? '<span class="eyebrow">' + tag + '</span>' : ''}${title ? '<h2>' + title + '</h2>' : ''}${html}</section>`;
+  if (last) layer.querySelector(`[data-act="${last}"]`)?.focus();
+  else layer.firstElementChild.scrollTop = 0;
+  dirty = true;
+}
+function resume() {
+  if (!game) {
+    title();
+    return;
+  }
+  if (current().done.length === 3 && !current().end && !game.cinema) {
+    film();
+    return;
+  }
+  mode = 'world';
+  reset();
+  canvas.hidden = false;
+  layer.hidden = cover.hidden = true;
+  layer.innerHTML = '';
+  hud.hidden = false;
+  cacheKey = '';
+  dirty = true;
+}
+function close() {
+  if (mode === 'world') {
+    pause();
+    return;
+  }
+  if (mode === 'title') return;
+  if (mode === 'film') {
+    game.skipFilm();
+    return;
+  }
+  if (
+    mode === 'opening' ||
+    mode === 'entering' ||
+    mode === 'win' ||
+    mode === 'ending' ||
+    mode === 'first'
+  ) {
+    act($('primary')?.dataset.act || 'resume');
+    return;
+  }
+  if (mode === 'memory') return leaveTrial();
+  if (mode === 'create') return title();
+  if (mode === 'erase') return showSlots();
+  if (mode === 'card') return showBook();
+  if (mode === 'help' || mode === 'credits' || mode === 'install' || mode === 'settings') {
+    if (mode === 'help' || mode === 'credits') return settings();
+    if (game) return pause();
+  }
+  if (
+    mode === 'map' ||
+    mode === 'quests' ||
+    mode === 'bag' ||
+    mode === 'book' ||
+    mode === 'talk' ||
+    mode === 'pause' ||
+    mode === 'reward' ||
+    mode === 'failure'
+  ) {
+    resume();
+    return;
+  }
+  game ? resume() : title();
+}
+function pause() {
+  if (!game || mode === 'film') return;
+  save();
+  panel(
+    'pause',
+    'Pausa',
+    `<div class="stack">${btn('resume', 'Seguir jugando', 'play', 'btn gold')}<div class="pair">${btn('map', 'Mapa', 'map')}${btn('bag', 'Mochila', 'bag')}${btn('quests', 'Misiones', 'compass')}${btn('book', 'Códice', 'book')}</div>${btn('settings', 'Configuración y controles', 'gear')}${game.trial ? btn('abandon', 'Salir de la prueba', 'back') : ''}${btn('title', 'Guardar e ir al inicio', 'home')}</div>`,
+    {
+      tag: `${current().avatar.name} · ${current().area === 'home' ? 'Casa' : 'Lumaria'} · Casilla ${idx + 1}`,
+    }
+  );
+}
+function showSlots() {
+  canvas.hidden = true;
+  cover.hidden = false;
+  panel(
+    'slots',
+    'Mis partidas',
+    `<div class="stack">${slots.map((p, i) => `<div class="vline"><button data-act="slot:${i}" class="slot"><b>${i + 1}</b><span>${p ? `${p.avatar.name} · Nivel ${level(p)}<small>${p.end ? 'Capítulo completo' : p.area === 'home' ? 'En casa' : 'Lumaria'} · ${p.done.length}/3 pistas · ${Math.floor(p.time / 60)} min</small>` : 'Nueva partida<small>Casilla libre</small>'}</span>${ic(p ? 'play' : 'plus')}</button>${p ? btn('delete:' + i, 'Borrar casilla ' + (i + 1), 'trash', 'round delete') : ''}</div>`).join('')}</div><p class="muted">El avance se guarda automáticamente en este navegador y dispositivo.</p>`
+  );
+}
+function settings() {
+  const row = (title, k, text) =>
+    `<div class="row"><span>${title}</span>${btn('toggle:' + k, text, '', 'slim ' + (opts[k] === true ? 'on' : ''))}</div>`;
+  panel(
+    'settings',
+    'Configuración',
+    row('Música', 'music', opts.music ? 'Activa' : 'Apagada') +
+      row('Efectos de sonido', 'fx', opts.fx ? 'Activos' : 'Apagados') +
+      row('Animaciones del menú', 'motion', opts.motion ? 'Activas' : 'Reducidas') +
+      row('Gráficos', 'quality', { auto: 'Automático', low: 'Ligero', high: 'Alto' }[opts.quality]) +
+      row(
+        'Botones táctiles',
+        'touch',
+        { auto: 'Automáticos', on: 'Visibles', off: 'Ocultos' }[opts.touch]
+      ) +
+      row('Cámara', 'sens', opts.sens === 1 ? 'Normal' : opts.sens > 1 ? 'Rápida' : 'Suave') +
+      `<div class="actions">${btn('help', 'Controles', 'controller')}${btn('credits', 'Créditos', 'star')}</div>`
+  );
+}
+function showBook(s = 0, p = 0) {
+  panel('book', 'Códice del guardián', guide.book(current(), s, p), { wide: true });
+}
+function showBag() {
+  const p = current();
+  panel(
+    'bag',
+    'Mochila',
+    `<div class="row"><div class="vline">${face('alex')}<div>${p.avatar.name} · Nivel ${level(p)}<br><small>Rango ${rank(p)[0]} · ${rank(p)[1]}</small></div></div><strong>${p.xp % 100} / 100 XP</strong></div>
+ <div class="bookPage"><div class="row">Salud <b>${p.hp} / 100</b></div><div class="row">Elyx <b>${p.money}</b></div><div class="row">Pan × ${p.food} · +${p.cards.includes(4) ? 60 : 40} de salud ${btn('eat', 'Comer', '', 'slim')}</div>
+ <div class="row">Cartas <b>${p.cards.length} / 6</b></div><div class="row">Cofres <b>${p.chests.length} / 3</b></div><div class="row">Núcleos <b>0 / 7</b></div>${p.paw ? `<div class="row">Insignia <b>La huella de oro</b></div>` : ''}${p.record ? `<div class="row">Mejor carrera <b>${p.record.toFixed(1)} s</b></div>` : ''}</div><p class="muted">Los núcleos se podrán recuperar en los siguientes capítulos.</p><div class="actions">${btn('book', 'Códice', 'book')}${btn('resume', 'Volver', 'back', 'btn gold')}</div>`
+  );
+}
+async function renderer() {
+  if (view) return true;
+  if (!loading)
+    loading = import('./view.js')
+      .then(({ View }) => {
+        view = new View(canvas, opts, () => {
+          dirty = true;
+        });
+        return true;
+      })
+      .catch((e) => {
+        console.error(e);
+        panel(
+          'error',
+          'No se pudo iniciar el mundo',
+          '<p>Comprueba que el navegador tiene WebGL 2 y la aceleración gráfica activada. Si estás sin conexión, vuelve a abrir el juego con internet una vez.</p>' +
+            btn('reload', 'Reintentar')
+        );
+        loading = null;
+        return false;
+      });
+  return loading;
+}
+async function create() {
+  if (!view)
+    panel('loading', 'Abriendo Lumaria…', '<p>Preparando a tu guardián y a Solovino.</p>', {
+      close: false,
+    });
+  if (
+    !(await renderer()) ||
+    (mode !== 'loading' && mode !== 'create' && mode !== 'title' && mode !== 'slots')
+  )
+    return;
+  canvas.hidden = false;
+  cover.hidden = true;
+  const pick = (k, label, list) =>
+    `<div class="row"><span>${label}</span><div class="picker">${btn('prev:' + k, 'Anterior', 'back', 'round slim')}<strong>${list[k === 'name' ? heroes.indexOf(draft.name) : draft[k]]}</strong>${btn('next:' + k, 'Siguiente', 'right', 'round slim')}</div></div>`;
+  const swatches = (k, label, list, names) =>
+    `<div class="row"><span>${label}</span><div class="picker">${list.map((c, i) => `<button class="swatch ${draft[k] === i ? 'on' : ''}" style="background-color:${c}" data-act="color:${k}:${i}" aria-label="${names[i]}" aria-pressed="${draft[k] === i}"></button>`).join('')}</div></div>`;
+  panel(
+    'create',
+    'Tu guardián',
+    pick('name', 'Nombre', heroes) +
+      pick('look', 'Estilo', ['Viajero', 'Melena', 'Audífonos']) +
+      swatches('hair', 'Cabello', hair, ['Negro', 'Castaño', 'Blanco', 'Violeta']) +
+      swatches(
+        'skin',
+        'Piel',
+        ['#f5ae78', '#b86f4f', '#ffd1a2', '#8e4d39'],
+        ['Ámbar', 'Cobre', 'Arena', 'Caoba']
+      ) +
+      swatches('scarf', 'Bufanda', colors, ['Roja', 'Turquesa', 'Violeta', 'Dorada', 'Azul']) +
+      `<div class="actions">${btn('start', 'Comenzar aventura', 'play', 'btn gold')}</div>`,
+    { type: 'create' }
+  );
+}
+async function start(p) {
+  panel('loading', 'Lumaria', '<p>Abriendo la puerta de casa…</p>', { close: false });
+  if (!(await renderer())) return;
+  canvas.hidden = false;
+  cover.hidden = true;
+  view.preview = '';
+  view.avatar(p.avatar);
+  game = new Game(p, view, onGame);
+  save();
+  resume();
+  if (!p.met)
+    dialog(
+      'opening',
+      'sol',
+      'Solovino',
+      `¡Guau! ¡Guau!`,
+      `Te despiertas con Solovino tirando de tu bufanda. Son las 7:07. Todos los relojes se han detenido. De tu mochila sale una voz que susurra tu nombre…`,
+      'Vamos, Solovino',
+      'awaken',
+      false
+    );
+}
+function dialog(id, image, title, text, hint, cta, action, closable = true) {
+  panel(
+    id,
+    '',
+    `<div class="speaker">${face(image)}<div><span class="eyebrow">${title}</span><strong>${text}</strong>${hint ? `<p class="detail">${hint}</p>` : ''}</div></div><div class="actions">${closable ? btn('resume', 'Ahora no', '', 'slim') : ''}${btn(action, cta, 'right', 'btn gold').replace('<button ', '<button id="primary" ')}</div>`,
+    { type: 'talk', close: false }
+  );
+}
+function talk(i) {
+  let n = neighbors[i],
+    again = current().done.includes(i);
+  dialog(
+    'talk',
+    n.face,
+    n.name + ' · ' + n.job,
+    again ? n.after : n.intro,
+    n.hint,
+    again ? 'Repetir prueba' : n.trial,
+    'trial:' + i
+  );
+}
+function win({ i, record, first }) {
+  const n = neighbors[i],
+    p = current();
+  dialog(
+    'win',
+    n.face,
+    n.name,
+    n.after,
+    (first
+      ? `+210 XP · +25 Elyx · Carta de ${creatures[n.card][0]}. ${perks[n.card]}`
+      : '+15 XP · +3 Elyx') + (record ? ' · Récord de ' + p.record.toFixed(1) + ' s' : ''),
+    p.done.length === 3 && !p.end ? 'Mirar al cielo' : 'Seguir explorando',
+    'resume',
+    false
+  );
+}
+function film() {
+  mode = 'film';
+  reset();
+  game.cinema = 0.001;
+  layer.hidden = hud.hidden = $('toast').hidden = true;
+  $('film').hidden = false;
+  $('subtitles').textContent = '';
+  dirty = true;
+}
+function onGame(id, v) {
+  switch (id) {
+    case 'fx':
+      return effect(v);
+    case 'msg':
+      return toast(v);
+    case 'money':
+      $('badge').classList.remove('pop');
+      void $('badge').offsetWidth;
+      $('badge').classList.add('pop');
+      break;
+    case 'save':
+      return save();
+    case 'hurt':
+      effect(2);
+      $('hurt').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 510 });
+      break;
+    case 'talk':
+      $('toast').hidden = true;
+      return talk(v);
+    case 'entered':
+      save();
+      effect(0);
+      cacheKey = '';
+      dirty = true;
+      if (current().area === 'town' && !current().outside) {
+        current().outside = true;
+        save();
+        dialog(
+          'entering',
+          'alex',
+          'Lumaria · El despertar',
+          'El cielo está despejado, pero se oye un trueno bajo las calles.',
+          'Busca a Lía, Bruno e Inés. Cada uno tiene una pista. ' +
+            (document.body.classList.contains('mobile')
+              ? 'Toca la huella para que Solovino te guíe.'
+              : gamepad
+                ? 'Pulsa arriba en la cruceta para que Solovino te guíe.'
+                : 'Pulsa G para que Solovino te guíe.'),
+          'Explorar la plaza',
+          'resume',
+          false
+        );
+      } else toast(current().area === 'town' ? 'Lumaria · Plaza del reloj' : 'Casa del guardián');
+      return;
+    case 'card':
+      panel('reward', creatures[v][0], guide.cardInfo(v, current(), true), {
+        tag: 'Nueva carta · +75 XP',
+        wide: true,
+      });
+      break;
+    case 'win':
+      win(v);
+      break;
+    case 'fail':
+      panel(
+        'failure',
+        v === 1 ? 'Se acabó el tiempo' : 'Las sombras te alcanzaron',
+        `<p>${v === 1 ? 'Salta dentro de los aros altos. La huella te orienta hacia el siguiente aro.' : 'Muévete mientras lanzas pulsos y sal de las zonas rojas. Tu salud se ha recuperado.'}</p><div class="actions">${btn('resume', 'Explorar')}${btn('trial:' + v, 'Reintentar', 'play', 'btn gold')}</div>`
+      );
+      save();
+      break;
+    case 'ending':
+      $('film').hidden = true;
+      dialog(
+        'ending',
+        'noxu',
+        'Una voz entre las estrellas',
+        `«${current().avatar.name}… ¿me oyes? Soy Noxu. Dile a Solovino que no deje que abran la puerta».`,
+        'La primera señal pedía abrirla. ¿Quién envió la otra? Carta de Noxu y 145 XP. Su eco ahora te acompañará en Lumaria.',
+        'Ver créditos',
+        'endCredits',
+        false
+      );
+      break;
+    case 'begin':
+      if (v === 0) {
+        startMemory();
+      } else {
+        resume();
+        $('toast').hidden = true;
+      }
+      break;
+  }
+}
+function leaveTrial() {
+  game.trial = null;
+  clearTimeout(flashTimer);
+  resume();
+}
+function startMemory() {
+  let keys = [Math.floor(Math.random() * 3)];
+  for (let i = 1; i < 5; i++) keys.push((keys[i - 1] + 1 + Math.floor(Math.random() * 2)) % 3);
+  seq = { round: 0, keys, n: 0, ready: false };
+  memory();
+}
+function memory() {
+  let len = 3 + seq.round;
+  seq.n = 0;
+  seq.ready = false;
+  panel(
+    'memory',
+    'La señal de Lía',
+    `<p id="pattern">Mira y recuerda los ${len} destellos.</p><div class="crystals">${['Luna', 'Sol', 'Estrella'].map((c, i) => `<button class="crystal c${i}" data-act="tone:${i}" aria-label="${c}"><b>${['☾', '☀', '✦'][i]}</b><span>${i + 1} · ${c}</span></button>`).join('')}</div><div class="actions">${btn('listen', 'Repetir señal', 'speaker')}</div>`,
+    { tag: 'Secuencia ' + (seq.round + 1) + ' de 3' }
+  );
+  const play = (i) => {
+    if (mode !== 'memory') return;
+    if (i >= len) {
+      seq.ready = true;
+      $('pattern').textContent = '¡Tu turno! Repite la secuencia.';
+      return;
+    }
+    light(i, seq.keys[i]);
+    flashTimer = setTimeout(() => play(i + 1), 745);
+  };
+  flashTimer = setTimeout(() => play(0), 650);
+}
+function light(i, k) {
+  let el = layer.querySelector('.c' + k);
+  el.classList.add('lit');
+  effect(1, [0.71, 1, 1.37][k]);
+  setTimeout(() => el.classList.remove('lit'), 473);
+}
+function tone(i) {
+  if (!seq.ready || mode !== 'memory') return;
+  light(seq.n, i);
+  if (i !== seq.keys[seq.n]) {
+    seq.ready = false;
+    $('pattern').textContent = 'Una estrella cambió. Escucha otra vez.';
+    flashTimer = setTimeout(memory, 1250);
+    return;
+  }
+  seq.n++;
+  $('pattern').textContent = '¡Bien! ' + seq.n + ' de ' + (3 + seq.round);
+  if (seq.n === 3 + seq.round) {
+    seq.ready = false;
+    seq.round++;
+    flashTimer = setTimeout(() => {
+      if (seq.round === 3) game.finish(0);
+      else memory();
+    }, 732);
+  }
+}
+
+async function act(keyName) {
+  if (!keyName) return;
+  audioStart(opts);
+  let [a, b, c] = keyName.split(':'),
+    i = +b;
+  if (!['shoot', 'tone', 'use', 'jump'].includes(a)) effect(0);
+  switch (a) {
+    case 'back':
+      close();
+      break;
+    case 'new':
+      idx = slots.findIndex((s) => !s);
+      if (idx < 0) {
+        showSlots();
+        break;
+      }
+      draft = newHero();
+      await create();
+      break;
+    case 'continue':
+      idx = slots.reduce((u, x, k) => (x && (!slots[u] || x.saved > slots[u].saved) ? k : u), 0);
+      await start(slots[idx]);
+      break;
+    case 'slot':
+      idx = i;
+      if (slots[i]) await start(slots[i]);
+      else {
+        draft = newHero();
+        await create();
+      }
+      break;
+    case 'delete':
+      panel(
+        'erase',
+        '¿Borrar esta partida?',
+        `<p>Se eliminará el avance de ${slots[i].avatar.name} en la casilla ${i + 1} de este navegador. No se puede deshacer.</p><div class="actions">${btn('slots', 'Cancelar')}${btn('erase:' + i, 'Borrar partida', 'trash')}</div>`
+      );
+      break;
+    case 'erase':
+      slots[i] = null;
+      put(key(i), null);
+      showSlots();
+      break;
+    case 'color':
+      draft[b] = +c;
+      create();
+      break;
+    case 'prev':
+    case 'next': {
+      let dir = a === 'next' ? 1 : -1;
+      if (b === 'name')
+        draft.name = heroes[(heroes.indexOf(draft.name) + dir + heroes.length) % heroes.length];
+      else draft.look = (draft.look + dir + 3) % 3;
+      create();
+      break;
+    }
+    case 'start':
+      await start(fresh(draft));
+      break;
+    case 'slots':
+      showSlots();
+      break;
+    case 'sound':
+      opts.music = !opts.music;
+      audioStart(opts);
+      syncOptions();
+      break;
+    case 'full':
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      } catch {
+        toast('Puedes instalar el juego para abrirlo a pantalla completa.');
+      }
+      break;
+    case 'toggle': {
+      const pick = { quality: ['auto', 'high', 'low'], touch: ['auto', 'on', 'off'], sens: [1, 1.5, 0.64] }[
+        b
+      ];
+      opts[b] = pick ? pick[(pick.indexOf(opts[b]) + 1) % 3] : !opts[b];
+      audioStart(opts);
+      syncOptions();
+      settings();
+      break;
+    }
+    case 'install':
+      if (deferInstall) {
+        const evt = deferInstall;
+        deferInstall = null;
+        try {
+          await evt.prompt();
+          await evt.userChoice;
+          break;
+        } catch {}
+      }
+      panel(
+        'install',
+        'Instalar Guardianes',
+        `<p>Abre el enlace en el navegador del dispositivo donde jugarás.</p><div class="bookPage"><p><b>Android</b> · En Chrome, abre ⋮ y elige «Añadir a pantalla de inicio» o «Instalar aplicación».</p><p><b>iPhone o iPad</b> · En Safari, pulsa Compartir y «Añadir a pantalla de inicio».</p><p><b>Computador</b> · Busca el icono de instalar en la barra de direcciones de Chrome o Edge.</p></div><p class="detail" id="offlineNote">Comprobando recursos sin conexión…</p>`
+      );
+      offlineStatus();
+      break;
+    case 'title':
+      title();
+      break;
+    case 'resume':
+      resume();
+      break;
+    case 'awaken':
+      current().met = true;
+      save();
+      resume();
+      effect(3);
+      break;
+    case 'pause':
+      pause();
+      break;
+    case 'settings':
+      settings();
+      break;
+    case 'help':
+      panel('help', 'Controles', guide.help(Number.isNaN(i) ? (gamepad ? 1 : coarse ? 2 : 0) : i));
+      break;
+    case 'credits':
+    case 'endCredits': {
+      let final = a === 'endCredits';
+      panel(
+        final ? 'finished' : 'credits',
+        final ? 'El despertar' : 'Créditos',
+        `<div class="credits"><img src="art/titulo.webp" alt="Guardianes de las Dimensiones"><small>Creador y director</small><strong>Matías</strong><small>Apoyo, enseñanza y desarrollo</small><strong>Papá de Matías</strong><small>Historia y criaturas</small><strong>Matías y ChatGPT</strong><small>Versión web</small><strong>Three.js · Codex</strong><small>Prototipo original</small><strong>Pillowfort</strong>${final ? '<p>Fin del capítulo 1.1<br>Gracias por jugar. La aventura continuará…</p>' : ''}</div>${final ? '<div class="actions">' + btn('title', 'Inicio', 'home') + btn('resume', 'Seguir explorando', 'compass', 'btn gold') + '</div>' : ''}`,
+        { close: final ? 'resume' : 'back' }
+      );
+      break;
+    }
+    case 'book':
+      showBook(i || 0);
+      break;
+    case 'chapter':
+      showBook(2, i);
+      break;
+    case 'card':
+      panel('card', creatures[i][0], guide.cardInfo(i, current()), {
+        wide: true,
+        tag: 'Carta 0' + (i + 1) + ' de 06',
+      });
+      break;
+    case 'quests':
+      panel('quests', 'Misiones', guide.quests(current()));
+      break;
+    case 'bag':
+      showBag();
+      break;
+    case 'eat':
+      game.food();
+      showBag();
+      break;
+    case 'map':
+      panel('map', 'Mapa', guide.map(current(), game), { wide: true });
+      break;
+    case 'track':
+      game.track = i;
+      resume();
+      game.sniff();
+      break;
+    case 'trial':
+      game.begin(i);
+      break;
+    case 'abandon':
+      leaveTrial();
+      break;
+    case 'listen':
+      memory();
+      break;
+    case 'tone':
+      tone(i);
+      break;
+    case 'skip':
+      game.skipFilm();
+      break;
+    case 'reload':
+      location.reload();
+      break;
+    case 'use':
+      if (playing()) game.use(true);
+      break;
+    case 'jump':
+      if (playing()) game.jump();
+      break;
+    case 'shoot':
+      if (playing()) game.shoot();
+      break;
+    case 'paw':
+      if (playing()) game.sniff();
+      break;
+    case 'item':
+      if (playing()) {
+        game.slot = 1 - game.slot;
+        toast(game.slot ? 'Objeto · Guía de Solovino' : 'Objeto · Pan × ' + current().food);
+      }
+      break;
+    case 'special':
+      if (playing()) game.slot ? game.sniff() : game.food();
+      break;
+  }
+}
+let held = new Set(),
+  joyX = 0,
+  joyZ = 0,
+  grip = -1,
+  drag = null,
+  dragged = false,
+  rt = false,
+  aim = false,
+  prevPad = [],
+  padAxes = [0, 0, 0, 0],
+  padButton = false;
+function reset() {
+  held.clear();
+  joyX = joyZ = 0;
+  grip = -1;
+  drag = null;
+  rt = aim = false;
+  $('stick').firstElementChild.style.transform = '';
+}
+function pressed(code) {
+  return +held.has(code);
+}
+function input() {
+  const dx =
+    joyX + padAxes[0] + pressed('KeyD') + pressed('ArrowRight') - pressed('KeyA') - pressed('ArrowLeft');
+  const dz =
+    joyZ + padAxes[1] + pressed('KeyS') + pressed('ArrowDown') - pressed('KeyW') - pressed('ArrowUp');
+  return {
+    dx,
+    dz,
+    fast:
+      held.has('ShiftLeft') ||
+      held.has('ShiftRight') ||
+      Math.hypot(joyX, joyZ) > 0.93 ||
+      Math.hypot(padAxes[0], padAxes[1]) > 0.88,
+    turn: (pressed('KeyQ') - pressed('KeyE') - padAxes[2]) * 2.42,
+    pitch: padAxes[3] * 0.816,
+    aim: held.has('KeyK') || aim || prevPad[6],
+  };
+}
+const keys = {
+  KeyF: 'use',
+  Enter: 'use',
+  Space: 'jump',
+  KeyJ: 'shoot',
+  KeyG: 'paw',
+  KeyM: 'quests',
+  KeyI: 'bag',
+  Tab: 'map',
+  KeyH: 'special',
+  KeyR: 'item',
+  Escape: 'pause',
+};
+function navigate(n) {
+  const items = Array.from(
+    (mode === 'title' ? cover : layer).querySelectorAll('button:not(:disabled)')
+  ).filter((it) => it.offsetWidth);
+  if (!items.length) return;
+  const focused = items.indexOf(document.activeElement);
+  let i = focused < 0 ? (n < 0 ? items.length - 1 : 0) : (focused + n + items.length) % items.length;
+  items.forEach((e) => e.classList.remove('pad'));
+  items[i].focus();
+  items[i].classList.add('pad');
+  items[i].scrollIntoView({ block: 'nearest' });
+}
+function choose() {
+  if (mode === 'title' && !cover.contains(document.activeElement))
+    return act($('menu').querySelector('button').dataset.act);
+  if (mode === 'film') return act('skip');
+  let el = document.activeElement;
+  if (el?.closest?.(mode === 'title' ? '#cover' : '#overlay') && el.matches('button')) el.click();
+  else
+    (
+      $('primary') ||
+      layer.querySelector('button.gold') ||
+      layer.querySelector('button:not([data-act="back"])')
+    )?.click();
+}
+function send(action) {
+  if (mode === 'loading') return;
+  if (action === 'back' || (action === 'pause' && !playing())) return close();
+  if (playing()) return act(action);
+  if (action === 'use' || action === 'jump') choose();
+}
+window.addEventListener('keydown', (e) => {
+  let c = e.code;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (playing()) {
+    if (keys[c] || c.startsWith('Arrow') || ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyE', 'KeyQ'].includes(c))
+      e.preventDefault();
+    held.add(c);
+    if (!e.repeat && keys[c]) send(keys[c]);
+    return;
+  }
+  if (e.repeat || mode === 'loading') return;
+  if (c === 'Escape') {
+    e.preventDefault();
+    close();
+  } else if (c === 'Enter' || c === 'Space') {
+    e.preventDefault();
+    choose();
+  } else if (mode === 'memory' && /^Digit[123]$/.test(c)) tone(+c.at(-1) - 1);
+  else if (c.startsWith('Arrow')) {
+    e.preventDefault();
+    navigate(c === 'ArrowRight' || c === 'ArrowDown' ? 1 : -1);
+  } else if (c === 'Tab' && mode !== 'title') {
+    e.preventDefault();
+    navigate(e.shiftKey ? -1 : 1);
+  }
+});
+window.addEventListener('keyup', (e) => held.delete(e.code));
+window.addEventListener('blur', () => {
+  reset();
+  if (playing()) pause();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    reset();
+    save();
+    if (playing()) pause();
+  }
+});
+window.addEventListener('pagehide', save);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (b && !b.disabled) {
+    if (['shoot', 'jump', 'paw', 'use'].includes(b.dataset.act) && e.detail > 0) return;
+    act(b.dataset.act);
+  }
+});
+document.addEventListener('pointerdown', (e) => {
+  let b = e.target.closest('button');
+  if (b && playing()) {
+    if (['shoot', 'aim'].includes(b.dataset.act)) b.setPointerCapture(e.pointerId);
+    if (['shoot', 'jump', 'paw', 'use'].includes(b.dataset.act)) {
+      e.preventDefault();
+      act(b.dataset.act);
+      if (b.dataset.act === 'shoot' && playing()) rt = true;
+    }
+    if (b.dataset.act === 'aim') aim = true;
+  }
+  if (!playing()) return;
+  if (e.target.closest('#stick')) {
+    grip = e.pointerId;
+    $('stick').setPointerCapture(grip);
+    moveStick(e);
+    return;
+  }
+  if (e.target === canvas) {
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    canvas.setPointerCapture(e.pointerId);
+    dragged = false;
+  }
+});
+function moveStick(e) {
+  const { left, top, width } = $('stick').getBoundingClientRect(),
+    r = width * 0.36;
+  let dx = e.clientX - left - width / 2,
+    dy = e.clientY - top - width / 2,
+    k = Math.max(r, Math.hypot(dx, dy));
+  joyX = dx / k;
+  joyZ = dy / k;
+  $('stick').firstElementChild.style.transform = `translate(${r * joyX}px,${r * joyZ}px)`;
+}
+document.addEventListener('pointermove', (e) => {
+  if (!playing()) return;
+  if (e.pointerId === grip) moveStick(e);
+  if (drag?.id === e.pointerId) {
+    let x = e.clientX - drag.x,
+      y = e.clientY - drag.y;
+    if (!dragged && Math.hypot(x, y) < 3) return;
+    dragged = true;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (game.trial) game.trial.steer = 0;
+    game.p.yaw -= x * 0.0068 * opts.sens;
+    game.player.pitch = clamp(game.player.pitch - y * 0.0029 * opts.sens, -0.3, 0.59);
+  }
+});
+for (let name of ['pointerup', 'pointercancel'])
+  document.addEventListener(name, (e) => {
+    if (grip === e.pointerId) {
+      grip = -1;
+      joyX = joyZ = 0;
+      $('stick').firstElementChild.style.transform = '';
+    }
+    if (drag?.id === e.pointerId) {
+      if (name === 'pointerup' && !dragged && playing() && e.pointerType === 'mouse') game.shoot();
+      drag = null;
+    }
+    if (e.target.closest?.('[data-act="aim"]')) aim = false;
+    if (e.target.closest?.('[data-act="shoot"]') || e.pointerType === 'mouse') rt = false;
+  });
+function pollPad() {
+  let pad = Array.from(navigator.getGamepads?.() || []).find((p) => p?.connected);
+  if (!pad) {
+    padAxes.fill(0);
+    prevPad = [];
+    gamepad = false;
+    return;
+  }
+  let now = pad.buttons.map((b) => b.pressed),
+    hit = (i) => now[i] && !prevPad[i];
+  padAxes = [0, 1, 2, 3].map((i) => (Math.abs(pad.axes[i]) > 0.19 ? pad.axes[i] : 0));
+  if (now.some(Boolean) || padAxes.some(Boolean)) gamepad = true;
+  if (hit(0)) send('use');
+  else if (hit(1)) send('back');
+  else if (hit(9)) send('pause');
+  else if (playing()) {
+    for (const [n, a] of [
+      [2, 'bag'],
+      [3, 'quests'],
+      [4, 'special'],
+      [5, 'item'],
+      [8, 'map'],
+      [12, 'paw'],
+      [13, 'bag'],
+      [14, 'quests'],
+      [15, 'map'],
+    ])
+      if (hit(n)) send(a);
+  } else if (hit(12) || hit(14)) navigate(-1);
+  else if (hit(13) || hit(15)) navigate(1);
+  prevPad = now;
+}
+
+function marker([x, z, label], y = 2.88, main = true, done = false) {
+  let q = view.project(x, y, z);
+  const limit = innerWidth < 600 ? 68 : 80,
+    edge = q.x < (innerWidth <= 790 ? 188 : 260) || q.x > innerWidth - (innerWidth <= 790 ? 156 : 235),
+    dy = clamp(
+      q.y,
+      edge ? (innerHeight < 490 ? 124 : innerWidth < 790 ? 133 : 179) : game.trial ? 124 : 87,
+      innerHeight - 81
+    ),
+    dx = clamp(q.x, limit, innerWidth - limit);
+  if (!q.visible) {
+    if (!main) return '';
+    const p = game.p,
+      angle = Math.atan2(x - p.x, p.z - z) + p.yaw;
+    const sx = Math.sin(angle),
+      sz = Math.cos(angle);
+    const up = sz > 0.3,
+      flat = innerHeight < 490;
+    let u = clamp(innerWidth * (0.5 + sx * 0.55), limit, innerWidth - limit);
+    return `<div class="mark off" style="left:${u}px;top:${flat ? innerHeight * 0.465 : up ? Math.max(177, innerHeight * 0.26) : innerHeight * 0.65}px"><span>${label} · ${Math.round(dist(p, x, z))} m</span><b style="transform:rotate(${angle}rad)">↑</b></div>`;
+  }
+  return `<div class="mark ${main ? 'track' : ''}" style="left:${dx}px;top:${dy}px"><span>${label}${main ? ' · ' + Math.round(dist(game.p, x, z)) + ' m' : ''}</span><b>${done ? '✓' : main ? '!' : '◆'}</b></div>`;
+}
+function updateHud() {
+  let { p, trial: q, nearby, track } = game,
+    h = p.area === 'home';
+  let target = game.target,
+    prompt = game.prompt,
+    progress = p.done.length;
+  const touch = document.body.classList.contains('mobile');
+  const key = [
+    h,
+    p.hp,
+    p.money,
+    p.xp,
+    p.cards.length,
+    p.chests.length,
+    progress,
+    gamepad,
+    track,
+    q?.id,
+    p.end,
+    touch,
+    p.pantry,
+  ].join('-');
+  if (key !== cacheKey) {
+    cacheKey = key;
+    $('badge').innerHTML =
+      face('alex') +
+      `<div><div class="stats"><b>${p.avatar.name}</b><small>Nv. ${level(p)}</small><i>${rank(p)[0]}</i></div><div class="meter"><i style="width:${p.hp}%"></i><span>${p.hp} / 100</span></div><div class="xp"><i style="width:${p.xp % 100}%"></i></div></div>`;
+    $('mission').innerHTML =
+      ic('compass') +
+      '<span>' +
+      (q
+        ? neighbors[q.id].task
+        : h
+          ? 'Sal de casa'
+          : p.end
+            ? `Cartas ${p.cards.length}/6 · Cofres ${p.chests.length}/3`
+            : `Habla con los vecinos · ${progress}/3`) +
+      '</span>';
+    $('topRight').innerHTML =
+      `<div class="wallet plate">${ic('coin')} ${p.money}</div>` +
+      orb('map', 'Mapa', 'map') +
+      orb('pause', 'Pausa', 'pause');
+    $('hint').innerHTML = touch
+      ? ''
+      : gamepad
+        ? '<b>L</b> Mover <b>R</b> Cámara <b>A</b> Saltar / hablar <b>RT</b> Pulso'
+        : '<b>WASD</b> Mover <b>Q E</b> Cámara <b>Espacio</b> Saltar <b>F</b> Acción ' +
+          (h ? '' : '<b>J</b> Pulso <b>G</b> Guía');
+    $('skills').classList.toggle('indoors', h);
+  }
+  let marks = '';
+  if (!q && !h) {
+    nearby.forEach((m, i) => {
+      if (!p.done.includes(i) && i !== track) marks += marker([m.x, m.z, neighbors[i].name], 2.78, false);
+    });
+    if (!p.cards.includes(4) && dist(p, 0, 0) < 5.58 && target?.[2] !== 'Fuente' && prompt?.[0] !== 'water')
+      marks += marker([0, 0, 'Fuente'], 3.92, false);
+    chests.forEach(([x, z], i) => {
+      if (
+        !p.chests.includes(i) &&
+        (dist(p, x, z) < 5.4 || p.cards.includes(0)) &&
+        !(target?.[2] === 'Cofre' && target[0] === x)
+      )
+        marks += marker([x, z, 'Cofre'], 1.78, false);
+    });
+  }
+  if (h && !p.paw && !game.fetchTime && !prompt) marks += marker([-3.36, -2.62, 'Pelota'], 1.04, false);
+  if (h && !p.pantry) marks += marker([4.42, -4.77, 'Pan'], 2.275, false);
+  if (target && (!prompt || q || dist(p, target[0], target[1]) > 3.81 || prompt[0] === 'ball'))
+    marks += marker(target, q ? 2.54 : h ? 2.49 : 2.814, true);
+  $('marks').innerHTML = marks;
+  $('prompt').hidden = !prompt;
+  if (prompt) {
+    let keyName = touch ? '' : gamepad ? 'A' : 'F';
+    $('prompt').innerHTML = (keyName ? '<b>' + keyName + '</b>' : '') + prompt[1] + ic('right');
+  }
+  $('challenge').hidden = !q;
+  if (q?.id === 1)
+    $('challenge').textContent =
+      `${q.step} / 6  ·  ${Math.ceil(38 - q.time)} s${hoops[q.step]?.[2] ? '  ·  ¡Salta!' : ''}`;
+  if (q?.id === 2)
+    $('challenge').textContent =
+      `Sombras ${q.hp.filter((h) => !h).length} / 5${q.mark ? ' · ¡Esquiva!' : q.shield ? ' · Escudo' : ''}`;
+}
+function tick(now) {
+  requestAnimationFrame(tick);
+  let elapsed = (now - currentFrame) / 1000;
+  currentFrame = now;
+  if (document.hidden) return;
+  let dt = Math.min(0.099, elapsed || 0);
+  pollPad();
+  if (!view) return;
+  if (mode === 'create') {
+    if (dirty || opts.motion) {
+      view.portrait(draft, now * 0.001);
+      dirty = false;
+    }
+    return;
+  }
+  if (!game || (!dirty && !playing() && mode !== 'film')) return;
+  if (playing() || mode === 'film') {
+    sessionTime += dt;
+    sceneTime += dt;
+    if ((rt || prevPad[7] || held.has('KeyJ')) && playing()) game.shoot();
+    const ctl = input();
+    for (let t = dt; t > 0.00001 && (playing() || mode === 'film'); t -= 1 / 60)
+      game.update(Math.min(1 / 60, t), ctl);
+    if (opts.quality === 'auto' && sessionTime > 2 && !view.slow) {
+      view.budget = clamp(view.budget + (elapsed > 0.045 ? 1 : -0.5), 0, 26);
+      if (view.budget > 24) {
+        view.slow = true;
+        view.resize();
+      }
+    }
+  }
+  view.draw(game, sceneTime);
+  dirty = false;
+  if (playing()) updateHud();
+  else if (mode === 'film') {
+    let c = game.cinema;
+    $('subtitles').textContent =
+      c < 1.6
+        ? '7:07 · Lumaria'
+        : c < 5.41
+          ? 'Por primera vez en doce mil años, el reloj dio la hora.'
+          : 'Y algo contestó desde la montaña.';
+  }
+}
+window.addEventListener('resize', () => {
+  view?.resize();
+  dirty = true;
+});
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  save();
+  if (playing()) pause();
+  toast('Renderizado en pausa. Tu partida está guardada.');
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  dirty = true;
+  view?.resize();
+});
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferInstall = e;
+});
+window.addEventListener('appinstalled', () => {
+  deferInstall = null;
+  document.querySelector('.install').hidden = true;
+  toast('Guardianes está instalado.');
+});
+if ('serviceWorker' in navigator && location.protocol !== 'file:')
+  navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+async function offlineStatus() {
+  let ready = false;
+  try {
+    let reg = await navigator.serviceWorker?.getRegistration();
+    ready = !!reg?.active && reg.scope === new URL('./', location.href).href;
+  } catch {}
+  if ($('offlineNote'))
+    $('offlineNote').textContent = ready
+      ? 'Listo para jugar sin conexión en este navegador.'
+      : 'Mantén la conexión durante la primera carga para guardar los recursos.';
+}
+$('sparks').innerHTML = Array.from(
+  { length: 41 },
+  (_, i) =>
+    `<i style="width:${(i % 3) + 2}px;height:${(i % 3) + 2}px;left:${(i * 73) % 97}%;animation-delay:-${(i * 2.39) % 10}s;animation-duration:${5 + (i % 6)}s"></i>`
+).join('');
+$('skills').innerHTML =
+  orb('paw', 'Guía de Solovino', 'paw') +
+  orb('aim', 'Apuntar', 'aim') +
+  orb('shoot', 'Pulso', 'bolt') +
+  orb('jump', 'Saltar', 'jump');
+title();
+requestAnimationFrame(tick);

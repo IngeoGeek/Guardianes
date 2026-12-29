@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#0c1531" />
+    <meta
+      name="description"
+      content="El despertar de los siete núcleos. Acompaña a Solovino por Lumaria, supera tres pruebas y descubre por qué se detuvieron los relojes."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Guardianes de las Dimensiones · El despertar de los siete núcleos</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="art/icon-192.png" />
+    <link rel="apple-touch-icon" href="art/icon-192.png" />
+    <link rel="preload" href="art/portada.webp" as="image" />
+    <link rel="preload" href="art/titulo.webp" as="image" />
+    <link rel="stylesheet" href="juego.css" />
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="game" tabindex="-1" aria-label="Mundo de Lumaria en tres dimensiones"></canvas>
+      <section id="cover" aria-label="Menú de inicio">
+        <div class="back"></div>
+        <div class="vignette"></div>
+        <div id="sparks"></div>
+        <div class="brand">
+          <img
+            alt="Guardianes de las Dimensiones · El despertar de los siete núcleos"
+            src="art/titulo.webp"
+            draggable="false"
+          />
+        </div>
+        <div class="topTools" id="tools"></div>
+        <div id="menu"></div>
+        <div class="version"><i class="gem"></i>Versión 1.1</div>
+        <button class="install soft" data-act="install"></button>
+      </section>
+      <div id="hud" hidden>
+        <div id="marks"></div>
+        <div id="topLeft">
+          <button id="badge" class="plate" data-act="bag"></button
+          ><button id="mission" data-act="quests"></button>
+        </div>
+        <div id="topRight"></div>
+        <button id="prompt" class="plate" data-act="use" hidden></button>
+        <div id="hint"></div>
+        <div id="touch">
+          <div id="stick"><div></div></div>
+          <div id="skills"></div>
+        </div>
+        <div id="challenge" class="plate" hidden></div>
+        <div id="hurt"></div>
+      </div>
+      <div id="film" hidden>
+        <p id="subtitles"></p>
+        <button class="soft" data-act="skip">Saltar</button>
+      </div>
+      <div id="overlay" hidden></div>
+      <div id="toast" role="status" aria-live="polite" hidden></div>
+    </main>
+    <noscript>Para entrar a Lumaria, activa JavaScript en el navegador.</noscript>
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>

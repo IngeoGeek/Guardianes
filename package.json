@@ -1,0 +1,10 @@
+{
+  "name": "guardianes-de-las-dimensiones",
+  "version": "1.1.0",
+  "private": true,
+  "description": "El despertar de los siete núcleos. Primera aventura en Lumaria.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
