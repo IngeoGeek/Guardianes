@@ -16,7 +16,7 @@ export function book(p, section = 0, page = 0) {
   if (!section)
     return (
       a +
-      `<div class="grid">${creatures.map(([name], i) => `<button class="card" aria-label="${name}" data-act="card:${i}">${card(i, !p || p.cards.includes(i))}</button>`).join('')}</div><p class="muted">${p ? `${p.cards.length} de 6 cartas encontradas. ` : ''}Al conseguir una carta se activa su poder. Tócala para ver la pista.</p>`
+      `<div class="grid">${creatures.map(([name], i) => `<button class="card" aria-label="${name}" data-act="card:${i}">${card(i, !p || p.cards.includes(i))}</button>`).join('')}</div><button class="slot goldpaw" data-act="companion">${face('sol')}<span>Solovino · Huella de oro<small>${p?.paw ? '✓ Carta especial activa' : 'Carta especial de la Tierra'}</small></span>${ic('paw')}</button><p class="muted">${p ? `${p.cards.length + Number(!!p.paw)} de 7 cartas encontradas. ` : ''}Al conseguir una carta se activa su poder. Tócala para ver la pista.</p>`
     );
   if (section === 1)
     return (
@@ -30,11 +30,11 @@ export function book(p, section = 0, page = 0) {
       .split('|')
       .map(
         (s, i) =>
-          `<div class="codeLine"><span>${page + 1}.${i + 1}</span>${s}${!page && !i ? ' · En juego' : ''}</div>`
+          `<div class="codeLine"><span>${page + 1}.${i + 1}</span>${s}${!page || (page === 1 && i < 9) ? ' · Jugable' : ''}</div>`
       )
       .join(
         ''
-      )}</div><p class="muted">Plan de Matías. La versión 1.1 llega hasta la caída del meteorito en Lumaria.</p>`
+      )}</div><p class="muted">Historia hasta la 2.9. Los ecos dimensionales permiten visitar los siete mundos y enfrentar a sus jefes. El resto del tablero describe capítulos futuros.</p>`
   );
 }
 export function map(p, g) {

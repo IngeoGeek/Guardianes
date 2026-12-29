@@ -1310,7 +1310,7 @@ small {
   grid-template-columns: 1.35fr 1fr;
   align-items: center;
 }
-.mapbox svg:first-child {
+.mapbox > svg:first-child {
   max-height: 57vh;
   width: 100%;
 }
@@ -1509,7 +1509,7 @@ small {
   .mapbox {
     display: block;
   }
-  .mapbox svg:first-child {
+  .mapbox > svg:first-child {
     max-height: 41vh;
   }
   .mapbox p {
@@ -1655,4 +1655,258 @@ small {
   #topRight button.round {
     height: 34px;
   }
+}
+
+/* Atlas, diario y combates */
+button.version {
+  padding: 10px 16px;
+  min-height: 42px;
+  opacity: 1;
+}
+.worldgrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px auto;
+}
+.worldCard,
+.discovery,
+.total {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  height: clamp(128px, 21vh, 186px);
+  border-radius: 14px;
+  border: 1.5px solid var(--accent, #ffe09c);
+  background: #0b1832;
+  box-shadow: 0 4px 10px #02081763;
+}
+.worldCard {
+  text-align: left;
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+.worldCard:not(:disabled):hover,
+.worldCard:not(:disabled):focus-visible {
+  box-shadow: 0 0 18px #65caff78;
+  transform: translateY(-2px);
+}
+.worldCard:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.landscape {
+  position: absolute;
+  inset: 0;
+  background-image: url(art/reinos.webp);
+  background-size: 300% 200%;
+  z-index: -1;
+}
+.landscape.earth {
+  background-image: url(art/portada.webp);
+  background-size: cover;
+}
+.worldCard.locked {
+  border-color: #8a9bbd;
+}
+.worldCard.locked .landscape {
+  filter: saturate(0.68) brightness(0.78);
+}
+.ordinal {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  color: var(--accent);
+  font-weight: 900;
+  background: #071636dc;
+  border-radius: 7px;
+  font-size: 13px;
+  padding: 4px 8px;
+}
+.landTitle {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 32px 12px 12px;
+  background: linear-gradient(transparent, #07102ad9 48%, #071631);
+  color: #fff3ca;
+  font:
+    700 clamp(16px, 2.15vw, 22px) / 1.17 'Lora',
+    Georgia,
+    serif;
+  text-shadow: 0 2px 3px #040b22;
+}
+.landTitle small {
+  display: block;
+  color: #f7f9ff;
+  font:
+    700 13px/1.35 'Nunito',
+    sans-serif;
+  margin-top: 2px;
+}
+.total {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: #d9efff;
+  background: radial-gradient(ellipse at bottom, #304485, #071438);
+}
+.total strong {
+  font:
+    700 2.2rem 'Lora',
+    Georgia,
+    serif;
+  color: #ffdd8f;
+  margin-bottom: 5px;
+}
+.discovery {
+  margin-top: 14px;
+  height: 132px;
+}
+.trailList {
+  padding-block: 14px;
+}
+.codeLine.live {
+  color: #ffe18e;
+  background: #44548e59;
+}
+.rewards {
+  color: var(--gold);
+}
+#challenge.battle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: min(31vw, 310px);
+  font-size: 15px;
+  padding: 8px 18px;
+  border-radius: 15px;
+}
+#challenge.battle strong {
+  color: #fff;
+}
+#challenge.battle i {
+  background: #460c29;
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+#challenge.battle i b {
+  background: linear-gradient(#ff977e, #ec3157);
+  display: block;
+  height: 100%;
+  transition: width 0.14s;
+}
+#challenge.warning {
+  background: #6b1630ef;
+  color: #fff4b8;
+  border-color: #ffab90;
+}
+@media (max-width: 720px) {
+  .worldgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 10px auto;
+  }
+  .worldCard,
+  .total {
+    height: 120px;
+  }
+  .landTitle {
+    padding: 28px 8px 9px;
+    font-size: 18px;
+  }
+  .landTitle small {
+    font-size: 12px;
+  }
+  .ordinal {
+    top: 6px;
+    left: 6px;
+    font-size: 12px;
+  }
+  button.version {
+    padding: 8px 11px;
+    letter-spacing: 0;
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) and (min-width: 615px) {
+  .worldgrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .worldCard,
+  .total {
+    height: 98px;
+  }
+  .landTitle {
+    padding: 30px 8px 6px;
+    font-size: 16px;
+  }
+  .landTitle small {
+    font-size: 11px;
+  }
+  .ordinal {
+    padding: 3px 5px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 850px), (max-height: 510px) {
+  #challenge.battle {
+    font-size: 12px;
+    line-height: 1.2;
+    padding: 6px 12px;
+    min-width: min(29vw, 220px);
+  }
+  #challenge.battle i {
+    height: 6px;
+  }
+}
+@media (max-width: 640px) {
+  #challenge.battle {
+    min-width: 177px;
+    top: 107px;
+  }
+}
+@media (max-width: 375px) {
+  button.version {
+    gap: 4px;
+    padding: 7px 8px;
+  }
+  .install.soft {
+    padding: 8px 10px;
+  }
+}
+
+.goldpaw.slot {
+  width: 100%;
+  margin-top: 12px;
+  border-color: #ddb46f;
+  background: linear-gradient(100deg, #52362f, #192049);
+  color: #ffdf96;
+}
+.goldpaw .face {
+  height: 48px;
+  width: 48px;
+  min-width: 48px;
+}
+.purchase {
+  color: #ffe19b;
+  line-height: 1.2;
+}
+.sheet > .eyebrow {
+  display: block;
+  margin-right: 44px;
+}
+.slot[data-act^='buyitem'] span {
+  flex: 1;
+}
+.slot[data-act^='buyitem'] svg {
+  margin: 0;
 }

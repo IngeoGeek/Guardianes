@@ -1,10 +1,12 @@
-const VERSION = 'guardianes-1.1-r02';
+const VERSION = 'guardianes-2.9-r01';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './juego.css',
   './art/portada.webp',
+  './art/reinos.webp',
+  './audio/batalla.mp3',
   './art/titulo.webp',
   './art/icon-192.png',
   './art/icon-512.png',
@@ -19,9 +21,24 @@ const ASSETS = [
   './lib/three.core.min.js',
   './audio/fx.mp3',
   './audio/lumaria.mp3',
-  ...['actors', 'app', 'data', 'game', 'guide', 'icons', 'places', 'shapes', 'sound', 'view'].map(
-    (x) => './src/' + x + '.js'
-  ),
+  ...[
+    'actors',
+    'atlas',
+    'realms',
+    'journey',
+    'lands',
+    'city',
+    'models',
+    'app',
+    'data',
+    'game',
+    'guide',
+    'icons',
+    'places',
+    'shapes',
+    'sound',
+    'view',
+  ].map((x) => './src/' + x + '.js'),
 ];
 self.addEventListener('install', (e) =>
   e.waitUntil(
@@ -36,7 +53,7 @@ self.addEventListener('activate', (e) =>
   e.waitUntil(
     (async () => {
       for (let k of await caches.keys())
-        if (k.startsWith('guardianes-1.') && k !== VERSION) await caches.delete(k);
+        if (/^guardianes-[12]\./.test(k) && k !== VERSION) await caches.delete(k);
       await self.clients.claim();
     })()
   )

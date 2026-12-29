@@ -17,7 +17,10 @@ import {
 import { Game, clamp, dist } from './game.js';
 import { ic, button as btn, orb, face } from './icons.js';
 import * as guide from './guide.js';
-import { effect, audioStart } from './sound.js';
+import * as atlasUI from './atlas.js';
+import { storeDoor, portal, place, worlds, cores, vehicleNames } from './realms.js';
+let quickStart = false;
+import { effect, audioStart, battle } from './sound.js';
 
 const $ = (id) => document.getElementById(id),
   cover = $('cover'),
@@ -155,13 +158,7 @@ function close() {
     game.skipFilm();
     return;
   }
-  if (
-    mode === 'opening' ||
-    mode === 'entering' ||
-    mode === 'win' ||
-    mode === 'ending' ||
-    mode === 'first'
-  ) {
+  if (mode === 'opening' || mode === 'entering' || mode === 'win' || mode === 'ending' || mode === 'first') {
     act($('primary')?.dataset.act || 'resume');
     return;
   }
@@ -194,9 +191,9 @@ function pause() {
   panel(
     'pause',
     'Pausa',
-    `<div class="stack">${btn('resume', 'Seguir jugando', 'play', 'btn gold')}<div class="pair">${btn('map', 'Mapa', 'map')}${btn('bag', 'Mochila', 'bag')}${btn('quests', 'Misiones', 'compass')}${btn('book', 'Códice', 'book')}</div>${btn('settings', 'Configuración y controles', 'gear')}${game.trial ? btn('abandon', 'Salir de la prueba', 'back') : ''}${btn('title', 'Guardar e ir al inicio', 'home')}</div>`,
+    `<div class="stack">${btn('resume', 'Seguir jugando', 'play', 'btn gold')}<div class="pair">${btn('map', 'Mapa', 'map')}${btn('bag', 'Mochila', 'bag')}${btn('quests', 'Misiones', 'compass')}${btn('book', 'Códice', 'book')}</div>${btn('atlas', 'Dimensiones', 'star')}${btn('settings', 'Configuración y controles', 'gear')}${game.trial || game.road.play ? btn('abandon', 'Salir de la prueba', 'back') : ''}${btn('title', 'Guardar e ir al inicio', 'home')}</div>`,
     {
-      tag: `${current().avatar.name} · ${current().area === 'home' ? 'Casa' : 'Lumaria'} · Casilla ${idx + 1}`,
+      tag: `${current().avatar.name} · ${place(current())} · Casilla ${idx + 1}`,
     }
   );
 }
@@ -206,7 +203,7 @@ function showSlots() {
   panel(
     'slots',
     'Mis partidas',
-    `<div class="stack">${slots.map((p, i) => `<div class="vline"><button data-act="slot:${i}" class="slot"><b>${i + 1}</b><span>${p ? `${p.avatar.name} · Nivel ${level(p)}<small>${p.end ? 'Capítulo completo' : p.area === 'home' ? 'En casa' : 'Lumaria'} · ${p.done.length}/3 pistas · ${Math.floor(p.time / 60)} min</small>` : 'Nueva partida<small>Casilla libre</small>'}</span>${ic(p ? 'play' : 'plus')}</button>${p ? btn('delete:' + i, 'Borrar casilla ' + (i + 1), 'trash', 'round delete') : ''}</div>`).join('')}</div><p class="muted">El avance se guarda automáticamente en este navegador y dispositivo.</p>`
+    `<div class="stack">${slots.map((p, i) => `<div class="vline"><button data-act="slot:${i}" class="slot"><b>${i + 1}</b><span>${p ? `${p.avatar.name} · Nivel ${level(p)}<small>${place(p) + ' · ' + cores(p) + '/7 núcleos'} · ${p.done.length}/3 pistas · ${Math.floor(p.time / 60)} min</small>` : 'Nueva partida<small>Casilla libre</small>'}</span>${ic(p ? 'play' : 'plus')}</button>${p ? btn('delete:' + i, 'Borrar casilla ' + (i + 1), 'trash', 'round delete') : ''}</div>`).join('')}</div><p class="muted">El avance se guarda automáticamente en este navegador y dispositivo.</p>`
   );
 }
 function settings() {
@@ -219,11 +216,7 @@ function settings() {
       row('Efectos de sonido', 'fx', opts.fx ? 'Activos' : 'Apagados') +
       row('Animaciones del menú', 'motion', opts.motion ? 'Activas' : 'Reducidas') +
       row('Gráficos', 'quality', { auto: 'Automático', low: 'Ligero', high: 'Alto' }[opts.quality]) +
-      row(
-        'Botones táctiles',
-        'touch',
-        { auto: 'Automáticos', on: 'Visibles', off: 'Ocultos' }[opts.touch]
-      ) +
+      row('Botones táctiles', 'touch', { auto: 'Automáticos', on: 'Visibles', off: 'Ocultos' }[opts.touch]) +
       row('Cámara', 'sens', opts.sens === 1 ? 'Normal' : opts.sens > 1 ? 'Rápida' : 'Suave') +
       `<div class="actions">${btn('help', 'Controles', 'controller')}${btn('credits', 'Créditos', 'star')}</div>`
   );
@@ -238,7 +231,7 @@ function showBag() {
     'Mochila',
     `<div class="row"><div class="vline">${face('alex')}<div>${p.avatar.name} · Nivel ${level(p)}<br><small>Rango ${rank(p)[0]} · ${rank(p)[1]}</small></div></div><strong>${p.xp % 100} / 100 XP</strong></div>
  <div class="bookPage"><div class="row">Salud <b>${p.hp} / 100</b></div><div class="row">Elyx <b>${p.money}</b></div><div class="row">Pan × ${p.food} · +${p.cards.includes(4) ? 60 : 40} de salud ${btn('eat', 'Comer', '', 'slim')}</div>
- <div class="row">Cartas <b>${p.cards.length} / 6</b></div><div class="row">Cofres <b>${p.chests.length} / 3</b></div><div class="row">Núcleos <b>0 / 7</b></div>${p.paw ? `<div class="row">Insignia <b>La huella de oro</b></div>` : ''}${p.record ? `<div class="row">Mejor carrera <b>${p.record.toFixed(1)} s</b></div>` : ''}</div><p class="muted">Los núcleos se podrán recuperar en los siguientes capítulos.</p><div class="actions">${btn('book', 'Códice', 'book')}${btn('resume', 'Volver', 'back', 'btn gold')}</div>`
+ <div class="row">Cartas <b>${p.cards.length + Number(!!p.paw)} / 7</b></div><div class="row">Cofres <b>${p.chests.length} / 3</b></div><div class="row">Núcleos <b>${cores(p)} / 7</b></div>${p.paw ? `<div class="row">Insignia <b>La huella de oro</b></div>` : ''}${p.record ? `<div class="row">Mejor carrera <b>${p.record.toFixed(1)} s</b></div>` : ''}</div>${atlasUI.equipment(p)}<div class="actions">${btn('book', 'Códice', 'book')}${btn('resume', 'Volver', 'back', 'btn gold')}</div>`
   );
 }
 async function renderer() {
@@ -271,7 +264,7 @@ async function create() {
     });
   if (
     !(await renderer()) ||
-    (mode !== 'loading' && mode !== 'create' && mode !== 'title' && mode !== 'slots')
+    (mode !== 'loading' && mode !== 'create' && mode !== 'title' && mode !== 'slots' && mode !== 'atlas')
   )
     return;
   canvas.hidden = false;
@@ -298,7 +291,7 @@ async function create() {
   );
 }
 async function start(p) {
-  panel('loading', 'Lumaria', '<p>Abriendo la puerta de casa…</p>', { close: false });
+  panel('loading', place(p), '<p>Preparando la aventura…</p>', { close: false });
   if (!(await renderer())) return;
   canvas.hidden = false;
   cover.hidden = true;
@@ -348,9 +341,8 @@ function win({ i, record, first }) {
     n.face,
     n.name,
     n.after,
-    (first
-      ? `+210 XP · +25 Elyx · Carta de ${creatures[n.card][0]}. ${perks[n.card]}`
-      : '+15 XP · +3 Elyx') + (record ? ' · Récord de ' + p.record.toFixed(1) + ' s' : ''),
+    (first ? `+210 XP · +25 Elyx · Carta de ${creatures[n.card][0]}. ${perks[n.card]}` : '+15 XP · +3 Elyx') +
+      (record ? ' · Récord de ' + p.record.toFixed(1) + ' s' : ''),
     p.done.length === 3 && !p.end ? 'Mirar al cielo' : 'Seguir explorando',
     'resume',
     false
@@ -365,8 +357,69 @@ function film() {
   $('subtitles').textContent = '';
   dirty = true;
 }
+function openAtlas() {
+  panel(
+    'atlas',
+    'Las siete dimensiones',
+    atlasUI.atlas(
+      current(),
+      !!(game?.trial || game?.road.play),
+      slots.some((s) => !s)
+    ),
+    { wide: true, tag: 'Atlas de los núcleos · 2.9' }
+  );
+}
 function onGame(id, v) {
   switch (id) {
+    case 'atlas':
+      return openAtlas();
+    case 'brief':
+      return panel('brief', game.road.q.label, atlasUI.briefing(game.road), { tag: place(current()) });
+    case 'chapter': {
+      const { q, id, won } = v;
+      $('toast').hidden = true;
+      return panel('chapter', won ? '¡Núcleo recuperado!' : q.label, atlasUI.chapter(v), {
+        tag: worlds[id].name + ' · ' + q.version,
+      });
+    }
+    case 'defeat':
+      return panel(
+        'defeat',
+        game.road.q.label,
+        '<p>La prueba terminó. Recuperaste tu salud y conservas todo lo ganado. ' +
+          (game.road.q.kind === 'ride'
+            ? 'La huella te orienta hacia el próximo aro.'
+            : 'Mantén el rayo y usa la descarga cada cinco aciertos.') +
+          '</p><div class="actions">' +
+          btn('resume', 'Explorar') +
+          btn('challenge', 'Reintentar', 'play', 'btn gold') +
+          '</div>'
+      );
+    case 'buy':
+      $('toast').hidden = true;
+      return panel('buy', 'Tienda de Lumaria', atlasUI.shopMenu(current()), { tag: 'Mercado · Tierra' });
+    case 'homecoming':
+      return panel(
+        'homecoming',
+        'Dos puertas idénticas',
+        '<p>En una casa, Solovino esconde la pelota en la cocina. En la otra la acuesta con cuidado sobre su tapete. Recuerda a tu perro. ¿Cuál es tu hogar?</p><div class="actions">' +
+          btn('resolve:0', 'La cocina') +
+          btn('resolve:1', 'El tapete de Solovino', 'paw', 'btn gold') +
+          '</div>'
+      );
+    case 'resolution':
+      game.road.moveTo('town');
+      $('toast').hidden = true;
+      return dialog(
+        'ending',
+        'sol',
+        'Lumaria · 7:08',
+        'La aguja avanza. En las siete dimensiones, por fin, llega el minuto siguiente.',
+        'Solovino deja la pelota en su tapete. Noxu se acurruca a su lado. Siete núcleos, siete amigos y una mañana entera para jugar. +707 XP.',
+        'Ver créditos',
+        'endCredits',
+        false
+      );
     case 'fx':
       return effect(v);
     case 'msg':
@@ -390,6 +443,8 @@ function onGame(id, v) {
       effect(0);
       cacheKey = '';
       dirty = true;
+      if (game.road.active || current().area === 'shop')
+        return toast(game.road.active ? worlds[game.road.id].region : 'Tienda · Acércate al mostrador');
       if (current().area === 'town' && !current().outside) {
         current().outside = true;
         save();
@@ -398,7 +453,7 @@ function onGame(id, v) {
           'alex',
           'Lumaria · El despertar',
           'El cielo está despejado, pero se oye un trueno bajo las calles.',
-          'Busca a Lía, Bruno e Inés. Cada uno tiene una pista. ' +
+          'Busca a Lía, Bruno e Inés. En el mapa puedes localizar la tienda, la moto y el carro. ' +
             (document.body.classList.contains('mobile')
               ? 'Toca la huella para que Solovino te guíe.'
               : gamepad
@@ -434,9 +489,9 @@ function onGame(id, v) {
         'noxu',
         'Una voz entre las estrellas',
         `«${current().avatar.name}… ¿me oyes? Soy Noxu. Dile a Solovino que no deje que abran la puerta».`,
-        'La primera señal pedía abrirla. ¿Quién envió la otra? Carta de Noxu y 145 XP. Su eco ahora te acompañará en Lumaria.',
-        'Ver créditos',
-        'endCredits',
+        'La primera señal pedía abrirla. ¿Quién envió la otra? Sigue a Noxu al valle del meteorito. Desde Dimensiones puedes regresar a Lumaria cuando quieras.',
+        'Seguir a Noxu',
+        'travel:0',
         false
       );
       break;
@@ -520,7 +575,52 @@ async function act(keyName) {
     case 'back':
       close();
       break;
+    case 'atlas':
+      openAtlas();
+      break;
+    case 'town':
+    case 'travel': {
+      resume();
+      if (!game.road.moveTo(a === 'town' ? 'town' : 'rift' + i)) toast('Termina la prueba antes de viajar.');
+      break;
+    }
+    case 'challenge':
+      $('toast').hidden = true;
+      game.road.start();
+      resume();
+      break;
+    case 'judge':
+      game.road.judgment(i);
+      break;
+    case 'resolve':
+      game.road.resolve(i);
+      break;
+    case 'homecoming':
+      onGame('homecoming');
+      break;
+    case 'buyitem':
+      game.road.buy(i);
+      panel('buy', 'Tienda de Lumaria', atlasUI.shopMenu(current(), $('toast').textContent), {
+        tag: 'Mercado · Tierra',
+      });
+      $('toast').hidden = true;
+      break;
+    case 'locate': {
+      const r = game.road;
+      r.follow = [storeDoor, ...r.j.parking, portal, [0, 16.3]][i].concat(
+        ['Tienda', 'Moto', 'Carro', 'Portal', 'Casa'][i]
+      );
+      resume();
+      game.sniff();
+      break;
+    }
+    case 'pawguide':
+      resume();
+      game.sniff();
+      break;
+    case 'skipNew':
     case 'new':
+      quickStart = a === 'skipNew';
       idx = slots.findIndex((s) => !s);
       if (idx < 0) {
         showSlots();
@@ -534,6 +634,7 @@ async function act(keyName) {
       await start(slots[idx]);
       break;
     case 'slot':
+      quickStart = false;
       idx = i;
       if (slots[i]) await start(slots[i]);
       else {
@@ -566,9 +667,34 @@ async function act(keyName) {
       create();
       break;
     }
-    case 'start':
-      await start(fresh(draft));
+    case 'start': {
+      const p = fresh(draft);
+      if (quickStart)
+        Object.assign(p, {
+          area: 'rift0',
+          x: 0,
+          z: 16.5,
+          yaw: 0,
+          met: true,
+          end: true,
+          outside: true,
+          cards: [0],
+        });
+      await start(p);
+      if (quickStart && game)
+        dialog(
+          'first',
+          'noxu',
+          'Tierra · 7:07',
+          '¡El meteorito ha caído detrás de Lumaria!',
+          'Solovino ha seguido al extraño gato de la mochila. Acércate al cristal del valle. Puedes visitar la ciudad desde Pausa y Dimensiones.',
+          'Explorar el valle',
+          'resume',
+          false
+        );
+      quickStart = false;
       break;
+    }
     case 'slots':
       showSlots();
       break;
@@ -638,8 +764,8 @@ async function act(keyName) {
       let final = a === 'endCredits';
       panel(
         final ? 'finished' : 'credits',
-        final ? 'El despertar' : 'Créditos',
-        `<div class="credits"><img src="art/titulo.webp" alt="Guardianes de las Dimensiones"><small>Creador y director</small><strong>Matías</strong><small>Apoyo, enseñanza y desarrollo</small><strong>Papá de Matías</strong><small>Historia y criaturas</small><strong>Matías y ChatGPT</strong><small>Versión web</small><strong>Three.js · Codex</strong><small>Prototipo original</small><strong>Pillowfort</strong>${final ? '<p>Fin del capítulo 1.1<br>Gracias por jugar. La aventura continuará…</p>' : ''}</div>${final ? '<div class="actions">' + btn('title', 'Inicio', 'home') + btn('resume', 'Seguir explorando', 'compass', 'btn gold') + '</div>' : ''}`,
+        final ? 'Los siete núcleos' : 'Créditos',
+        `<div class="credits"><img src="art/titulo.webp" alt="Guardianes de las Dimensiones"><small>Creador y director</small><strong>Matías</strong><small>Apoyo, enseñanza y desarrollo</small><strong>Papá de Matías</strong><small>Historia y criaturas</small><strong>Matías y ChatGPT</strong><small>Versión web</small><strong>Three.js · Codex</strong><small>Prototipo original</small><strong>Pillowfort</strong>${final ? '<p>7:08 · El tiempo vuelve a correr<br>¡Gracias por jugar y salvar las siete dimensiones!</p>' : ''}</div>${final ? '<div class="actions">' + btn('title', 'Inicio', 'home') + btn('resume', 'Seguir explorando', 'compass', 'btn gold') + '</div>' : ''}`,
         { close: final ? 'resume' : 'back' }
       );
       break;
@@ -650,14 +776,21 @@ async function act(keyName) {
     case 'chapter':
       showBook(2, i);
       break;
+    case 'companion':
+      panel('card', 'Solovino', atlasUI.companion(current()), { tag: 'Carta especial · Tierra' });
+      break;
     case 'card':
       panel('card', creatures[i][0], guide.cardInfo(i, current()), {
         wide: true,
-        tag: 'Carta 0' + (i + 1) + ' de 06',
+        tag: 'Carta 0' + (i + 1) + ' de 07',
       });
       break;
     case 'quests':
-      panel('quests', 'Misiones', guide.quests(current()));
+      panel(
+        'quests',
+        'Misiones',
+        game.road.active || current().end ? atlasUI.route(game) : guide.quests(current())
+      );
       break;
     case 'bag':
       showBag();
@@ -667,9 +800,12 @@ async function act(keyName) {
       showBag();
       break;
     case 'map':
-      panel('map', 'Mapa', guide.map(current(), game), { wide: true });
+      panel('map', 'Mapa', current().area === 'home' ? guide.map(current(), game) : atlasUI.localMap(game), {
+        wide: true,
+      });
       break;
     case 'track':
+      game.road.follow = null;
       game.track = i;
       resume();
       game.sniff();
@@ -678,7 +814,10 @@ async function act(keyName) {
       game.begin(i);
       break;
     case 'abandon':
-      leaveTrial();
+      if (game.road.play) {
+        game.road.abort();
+        resume();
+      } else leaveTrial();
       break;
     case 'listen':
       memory();
@@ -762,6 +901,7 @@ const keys = {
   KeyJ: 'shoot',
   KeyG: 'paw',
   KeyM: 'quests',
+  KeyP: 'atlas',
   KeyI: 'bag',
   Tab: 'map',
   KeyH: 'special',
@@ -890,6 +1030,7 @@ document.addEventListener('pointermove', (e) => {
     drag.x = e.clientX;
     drag.y = e.clientY;
     if (game.trial) game.trial.steer = 0;
+    game.road.manual = 1.5;
     game.p.yaw -= x * 0.0068 * opts.sens;
     game.player.pitch = clamp(game.player.pitch - y * 0.0029 * opts.sens, -0.3, 0.59);
   }
@@ -965,14 +1106,18 @@ function marker([x, z, label], y = 2.88, main = true, done = false) {
   return `<div class="mark ${main ? 'track' : ''}" style="left:${dx}px;top:${dy}px"><span>${label}${main ? ' · ' + Math.round(dist(game.p, x, z)) + ' m' : ''}</span><b>${done ? '✓' : main ? '!' : '◆'}</b></div>`;
 }
 function updateHud() {
-  let { p, trial: q, nearby, track } = game,
-    h = p.area === 'home';
+  let { p, trial: q, nearby, track, road: r } = game,
+    h = p.area === 'home' || p.area === 'shop';
   let target = game.target,
     prompt = game.prompt,
     progress = p.done.length;
   const touch = document.body.classList.contains('mobile');
   const key = [
-    h,
+    p.area,
+    r.message,
+    r.play?.type,
+    r.vehicle,
+    r.j.cores,
     p.hp,
     p.money,
     p.xp,
@@ -996,11 +1141,13 @@ function updateHud() {
       '<span>' +
       (q
         ? neighbors[q.id].task
-        : h
-          ? 'Sal de casa'
-          : p.end
-            ? `Cartas ${p.cards.length}/6 · Cofres ${p.chests.length}/3`
-            : `Habla con los vecinos · ${progress}/3`) +
+        : r.message
+          ? r.message
+          : h
+            ? 'Sal de casa'
+            : p.end
+              ? `Cartas ${p.cards.length + Number(!!p.paw)}/7 · Cofres ${p.chests.length}/3`
+              : `Habla con los vecinos · ${progress}/3`) +
       '</span>';
     $('topRight').innerHTML =
       `<div class="wallet plate">${ic('coin')} ${p.money}</div>` +
@@ -1012,10 +1159,21 @@ function updateHud() {
         ? '<b>L</b> Mover <b>R</b> Cámara <b>A</b> Saltar / hablar <b>RT</b> Pulso'
         : '<b>WASD</b> Mover <b>Q E</b> Cámara <b>Espacio</b> Saltar <b>F</b> Acción ' +
           (h ? '' : '<b>J</b> Pulso <b>G</b> Guía');
-    $('skills').classList.toggle('indoors', h);
+    if (!touch && r.boss)
+      $('hint').innerHTML = gamepad
+        ? '<b>RT</b> Pulso continuo <b>A</b> Descarga / Salto'
+        : 'Mantén <b>J</b> Pulso <b>F</b> Descarga <b>Espacio</b> Salto';
+    $('skills').classList.toggle('indoors', h || r.drive);
   }
   let marks = '';
-  if (!q && !h) {
+  if (!q && p.area === 'town' && !r.drive) {
+    for (const [x, z, label] of [
+      [...storeDoor, 'Tienda'],
+      ...r.j.parking.map((pos, i) => [...pos, vehicleNames[i]]),
+    ]) {
+      if (dist(p, x, z) < 9.5 && target?.[2] !== label && dist(p, x, z) > 2.1)
+        marks += marker([x, z, label], label === 'Tienda' ? 3.2 : 1.7, false);
+    }
     nearby.forEach((m, i) => {
       if (!p.done.includes(i) && i !== track) marks += marker([m.x, m.z, neighbors[i].name], 2.78, false);
     });
@@ -1030,9 +1188,10 @@ function updateHud() {
         marks += marker([x, z, 'Cofre'], 1.78, false);
     });
   }
-  if (h && !p.paw && !game.fetchTime && !prompt) marks += marker([-3.36, -2.62, 'Pelota'], 1.04, false);
-  if (h && !p.pantry) marks += marker([4.42, -4.77, 'Pan'], 2.275, false);
-  if (target && (!prompt || q || dist(p, target[0], target[1]) > 3.81 || prompt[0] === 'ball'))
+  if (p.area === 'home' && !p.paw && !game.fetchTime && !prompt)
+    marks += marker([-3.36, -2.62, 'Pelota'], 1.04, false);
+  if (p.area === 'home' && !p.pantry) marks += marker([4.42, -4.77, 'Pan'], 2.275, false);
+  if (target && !r.boss && (!prompt || q || dist(p, target[0], target[1]) > 3.81 || prompt[0] === 'ball'))
     marks += marker(target, q ? 2.54 : h ? 2.49 : 2.814, true);
   $('marks').innerHTML = marks;
   $('prompt').hidden = !prompt;
@@ -1040,7 +1199,27 @@ function updateHud() {
     let keyName = touch ? '' : gamepad ? 'A' : 'F';
     $('prompt').innerHTML = (keyName ? '<b>' + keyName + '</b>' : '') + prompt[1] + ic('right');
   }
-  $('challenge').hidden = !q;
+  const banner = $('challenge');
+  banner.hidden = !q && !r.play;
+  banner.classList.toggle('battle', !!r.boss);
+  banner.classList.toggle('warning', !!r.play?.wind);
+  if (r.play) {
+    const k = r.boss;
+    if (k)
+      banner.innerHTML =
+        '<strong>' +
+        k.title +
+        ' · ' +
+        k.hp +
+        ' / ' +
+        k.max +
+        '</strong><i><b style="width:' +
+        (k.hp / k.max) * 100 +
+        '%"></b></i><span>' +
+        r.status +
+        '</span>';
+    else banner.textContent = r.status;
+  }
   if (q?.id === 1)
     $('challenge').textContent =
       `${q.step} / 6  ·  ${Math.ceil(38 - q.time)} s${hoops[q.step]?.[2] ? '  ·  ¡Salta!' : ''}`;
@@ -1053,6 +1232,7 @@ function tick(now) {
   let elapsed = (now - currentFrame) / 1000;
   currentFrame = now;
   if (document.hidden) return;
+  battle(playing() && !!game?.road?.boss);
   let dt = Math.min(0.099, elapsed || 0);
   pollPad();
   if (!view) return;

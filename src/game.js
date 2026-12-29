@@ -1,11 +1,12 @@
 import { neighbors, coins, chests, shades, hoops, exit, gate } from './data.js';
+import { Journey, streetPath } from './journey.js';
 export const dist = (p, x, z) => Math.hypot(x - p.x, z - p.z);
 export const clamp = (a, min, max) => Math.max(min, Math.min(max, a));
 export const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, t);
 export const next = (p) => neighbors.findIndex((n, i) => !p.done.includes(i));
 function step(p, dx, dz, solid, home, pad = 0.291) {
   for (let k of ['x', 'z']) {
-    let limit = home ? (k === 'x' ? 7.087 : 5.354) : 22.389;
+    let limit = home ? (k === 'x' ? 7.087 : 5.354) : p.area === 'town' ? 50.3 : 19.2;
     let old = p[k];
     p[k] = clamp(p[k] + (k === 'x' ? dx : dz), -limit, limit);
     for (let b of solid) {
@@ -30,17 +31,21 @@ export class Game {
     this.timer = 0;
     this.guide = 0;
     this.slot = 0;
+    this.road = new Journey(this);
     this.enter(p.area, false);
   }
   enter(area, relocate = true) {
+    this.path = [];
     const p = this.p,
       h = area === 'home';
+    this.road.reset();
     p.area = area;
     this.solid = this.view.room(area);
     if (relocate) {
       p.x = 0;
       p.z = h ? -4.013 : 13.411;
       p.yaw = h ? Math.PI : 0;
+      this.road.spawn();
     }
     this.player.face = p.yaw + Math.PI;
     this.player.y = 0;
@@ -61,6 +66,7 @@ export class Game {
       return en ? [...en, 'Sombra'] : null;
     }
     if (p.area === 'home') return [...exit, 'Salir a Lumaria'];
+    if (!q && this.road.target) return this.road.target;
     if (this.track >= 0) {
       const n = this.nearby[this.track];
       return [n.x, n.z, neighbors[this.track].name];
@@ -82,6 +88,8 @@ export class Game {
       if (dist(p, -5.14, 2.58) < 2.13 && p.hp < 100) return ['rest', 'Descansar'];
       return null;
     }
+    const road = this.road.prompt;
+    if (road || p.area !== 'town') return road;
     for (let [i, n] of this.nearby.entries())
       if (dist(p, n.x, n.z) < 2.53) return ['npc', 'Hablar con ' + neighbors[i].name, i];
     for (let [i, c] of chests.entries())
@@ -98,6 +106,8 @@ export class Game {
       if (jump) this.jump();
       return;
     }
+    this.path = [];
+    if (this.road.use(h)) return;
     const [act, , i] = h;
     if (act === 'ball') {
       this.fetchTime = 0.001;
@@ -177,7 +187,11 @@ export class Game {
     this.emit('save');
   }
   jump() {
-    if (this.player.y > 0.01 || this.player.vy > 0) return;
+    if (this.player.y > 0.01 || this.player.vy > 0) {
+      if (this.road.j.progress[0] < 2 || this.road.jumpCount >= 2) return;
+      this.view.burst(this.p.x, this.player.y, this.p.z, 0x52dffa);
+    }
+    this.road.jumpCount++;
     this.player.vy = 7.364;
     this.emit('fx', 2);
   }
@@ -216,7 +230,7 @@ export class Game {
         this.p.xp += 80;
         this.view.burst(-3.36, 0.34, -2.62);
         this.emit('save');
-        this.emit('msg', '¡Solovino cuidó la pelota! Huella de oro · +80 XP');
+        this.emit('msg', '¡Carta de Solovino! Huella de oro · +80 XP');
       } else this.emit('msg', '¡Otra vez al tapete!');
     }
   }
@@ -227,9 +241,13 @@ export class Game {
   }
   shoot() {
     const { p, player } = this;
-    if (player.attack > 0 || p.area === 'home') return;
+    if (player.attack > 0 || p.area === 'home' || p.area === 'shop' || this.road.drive) return;
     player.attack = p.cards.includes(5) ? 0.22 : 0.33;
     this.emit('fx', 4);
+    if (this.road.shot) {
+      this.road.strike();
+      return;
+    }
     let where = this.enemy();
     if (where && dist(p, ...where) < (this.aim ? 9.7 : 6.49)) {
       const i = shades.indexOf(where);
@@ -251,7 +269,14 @@ export class Game {
     this.guide = 9;
     if (this.trial) this.trial.steer = 0;
     this.emit('fx', 3);
-    const [x, z, name] = this.target;
+    const goal = this.target,
+      name = goal[2];
+    this.path = this.p.area === 'town' && !this.trial ? streetPath(this.p, goal, this.solid) : [];
+    if (this.path.length) {
+      this.guide = 22;
+      this.road.manual = 0;
+    }
+    const [x, z] = this.path[0] || goal;
     this.p.yaw = Math.atan2(this.p.x - x, this.p.z - z);
     this.player.pitch = 0;
     this.emit('msg', `Solovino sigue la pista · ${name}`);
@@ -334,6 +359,24 @@ export class Game {
       this.timer = 0;
       this.emit('save');
     }
+    if (this.path.length) {
+      if (
+        this.guide <= 0 ||
+        this.road.manual > 0 ||
+        input.turn ||
+        Math.abs(input.dx) > 0.37 ||
+        input.dz > 0 ||
+        q
+      )
+        this.path = [];
+      else {
+        const [tx, tz] = this.path[0];
+        if (dist(p, tx, tz) < (this.path.length === 1 ? 1.28 : 0.64)) this.path.shift();
+        if (this.path.length)
+          p.yaw = turn(p.yaw, Math.atan2(p.x - this.path[0][0], p.z - this.path[0][1]), dt * 19);
+      }
+    }
+    this.road.steer(dt, input);
     p.yaw += input.turn * dt * this.view.opts.sens;
     if (q?.steer > 0) {
       if (input.turn || Math.abs(input.dx) > 0.28 || input.dz > 0) q.steer = 0;
@@ -345,24 +388,37 @@ export class Game {
     }
     a.pitch = clamp(a.pitch + input.pitch * dt, -0.3, 0.59);
     a.attack = Math.max(0, a.attack - dt);
-    let home = p.area === 'home',
+    let home = p.area === 'home' || p.area === 'shop',
       cs = Math.cos(p.yaw),
       sn = Math.sin(p.yaw),
       x = input.dx * cs + input.dz * sn,
       z = input.dz * cs - input.dx * sn;
     let mag = Math.hypot(x, z),
       speed =
-        ((home ? 3.95 : this.aim ? 3.2 : input.fast ? 7.14 * (p.cards.includes(1) ? 1.2 : 1) : 4.66) * dt) /
+        ((home ? 3.95 : this.aim ? 3.2 : input.fast ? 7.14 * (p.cards.includes(1) ? 1.2 : 1) : 4.66) *
+          dt *
+          this.road.boost()) /
         Math.max(1, mag);
     a.speed = Math.min(mag, 1) * (input.fast ? 1 : 0.764);
+    if (this.road.id === 3 && this.road.active) {
+      let k = Math.min(1, dt * 5);
+      this.road.vx += (x - this.road.vx) * k;
+      this.road.vz += (z - this.road.vz) * k;
+      x = this.road.vx;
+      z = this.road.vz;
+      mag = Math.hypot(x, z);
+    }
     if (mag > 0.053) {
       a.face = turn(a.face, Math.atan2(x, z), dt * 18);
       step(p, x * speed, z * speed, this.solid, home);
     }
-    a.vy -= 18.71 * dt;
+    a.vy -= (this.road.active && [2, 4].includes(this.road.id) ? 9.48 : 18.71) * dt;
     a.y = Math.max(0, a.y + a.vy * dt);
-    if (a.y === 0) a.vy = 0;
-    if (!home) {
+    if (a.y === 0) {
+      a.vy = 0;
+      this.road.jumpCount = 0;
+    }
+    if (p.area === 'town') {
       this.nearby.forEach((c, i) => {
         const n = neighbors[i],
           close = dist(p, c.x, c.z) < 3.03;
@@ -397,7 +453,7 @@ export class Game {
     let tx = p.x + cs * 0.93 + sn * 0.715,
       tz = p.z - sn * 0.93 + cs * 0.715;
     if (this.guide > 0 && this.target) {
-      let [gx, gz] = this.target,
+      let [gx, gz] = this.path[0] || this.target,
         k = Math.min(1, 3.185 / Math.max(0.001, dist(p, gx, gz)));
       tx = p.x + (gx - p.x) * k;
       tz = p.z + (gz - p.z) * k;
@@ -407,6 +463,7 @@ export class Game {
     if (this.fetchTime === 0 && dd > 0.085) {
       let speed = Math.min((dt * 8.58) / dd, dt * 5.3, 1);
       d.face = turn(d.face, Math.atan2(tx - d.x, tz - d.z), dt * 10);
+      d.area = p.area;
       step(d, (tx - d.x) * speed, (tz - d.z) * speed, this.solid, home, 0.19);
     } else if (!this.fetchTime) d.face = turn(d.face, a.face, dt * 4);
     if (!this.fetchTime && dist(d, p.x, p.z) > 4.411) {
@@ -414,6 +471,7 @@ export class Game {
       d.z = p.z;
     }
     if (home && this.fetchTime > 0) this.fetch(dt);
+    this.road.step(dt);
     if (!q) return;
     q.time += dt;
     if (q.id === 1) {

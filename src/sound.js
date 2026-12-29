@@ -8,18 +8,31 @@ let ctx,
   started = false;
 // Keep the short loop in one local media URL. This also supports browsers that
 // make a separate range request when looping or seeking without a connection.
-const track = 'audio/lumaria.mp3';
-fetch(track)
-  .then((res) => {
-    if (!res.ok) throw new Error('Audio pendiente');
-    return res.arrayBuffer();
-  })
-  .then((bytes) => URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })))
-  .catch(() => track)
-  .then((src) => {
-    music.src = src;
-    if (started && cfg.music && !document.hidden) music.play().catch(() => {});
-  });
+const combat = new Audio();
+combat.loop = true;
+combat.preload = 'auto';
+combat.volume = 0.29;
+let fighting = false;
+export function battle(on) {
+  if (on === fighting) return;
+  fighting = on;
+  if (started) audioStart(cfg);
+}
+for (const [audio, track] of [
+  [music, 'audio/lumaria.mp3'],
+  [combat, 'audio/batalla.mp3'],
+])
+  fetch(track)
+    .then((res) => {
+      if (!res.ok) throw new Error('Audio pendiente');
+      return res.arrayBuffer();
+    })
+    .then((bytes) => URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })))
+    .catch(() => track)
+    .then((src) => {
+      audio.src = src;
+      if (started) audioStart(cfg);
+    });
 const raw = fetch('audio/fx.mp3')
   .then((r) => r.arrayBuffer())
   .catch(() => null);
@@ -36,8 +49,10 @@ export function audioStart(options) {
     } catch {}
   }
   ctx?.resume?.().catch(() => {});
-  if (cfg.music && music.src && !document.hidden) music.play().catch(() => {});
-  else music.pause();
+  const active = fighting ? combat : music;
+  for (const a of [music, combat])
+    if (a === active && cfg.music && a.src && !document.hidden) a.play().catch(() => {});
+    else a.pause();
 }
 export function effect(id, rate = 1) {
   if (!ctx || !buffer || !cfg.fx) return;
@@ -60,6 +75,8 @@ export function effect(id, rate = 1) {
   src.start(0, at, len);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) music.pause();
-  else if (started) audioStart(cfg);
+  if (document.hidden) {
+    music.pause();
+    combat.pause();
+  } else if (started) audioStart(cfg);
 });

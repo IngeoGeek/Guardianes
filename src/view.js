@@ -16,6 +16,9 @@ import {
   tau,
   seed,
 } from './shapes.js';
+import { land } from './lands.js';
+import { shop } from './city.js';
+import { worlds, isRealm, realmId } from './realms.js';
 import { home, town } from './places.js';
 import { person, dog, echo } from './actors.js';
 import { coins, chests, hoops, shades, neighbors } from './data.js';
@@ -24,6 +27,7 @@ const clamp = T.MathUtils.clamp,
 export class View {
   constructor(el, opts, invalidate = () => {}) {
     this.opts = opts;
+    this.invalidate = invalidate;
     const r = (this.r = new T.WebGLRenderer({
       canvas: el,
       antialias: true,
@@ -142,8 +146,15 @@ export class View {
     this.scene.add(this.hero);
   }
   room(name) {
+    for (const k of Object.keys(this.rooms))
+      if (k.startsWith('rift') && k !== name) {
+        free(this.rooms[k].root);
+        delete this.rooms[k];
+      }
     if (!this.rooms[name]) {
-      let room = (this.rooms[name] = (name === 'home' ? home : town)(this.world));
+      let room = (this.rooms[name] = name.startsWith('rift')
+        ? land(this.world, +name.slice(4), this.invalidate)
+        : (name === 'shop' ? shop : name === 'home' ? home : town)(this.world));
       if (name === 'town') {
         this.npcs = neighbors.map((n, i) => {
           let m = person({ skin: [2, 1, 1][i] }, i);
@@ -281,19 +292,33 @@ export class View {
   }
   draw(S, t) {
     let { p, player, trail, trial, cinema } = S,
-      home = p.area === 'home',
+      home = p.area === 'home' || p.area === 'shop',
+      realm = isRealm(p),
+      id = realmId(p),
+      ride = S.road?.drive || (S.road?.racing && id < 2),
+      fly = realm && id === 1 && S.road.racing,
+      boss = S.road?.boss,
       hero = this.hero,
       cam = this.cam;
     this.world.visible = true;
     this.dais.visible = false;
-    this.sky.visible = !home && !!this.sky.material.map.image;
+    this.sky.visible = !home && !id && !!this.sky.material.map.image;
     this.motes.visible = !home;
     this.meteor.visible = cinema > 0;
-    hero.position.set(p.x, player.y, p.z);
+    hero.position.set(
+      p.x,
+      player.y + (ride ? (fly ? 1.434 + 0.09 * sin(t * 5) : S.road.vehicle === 1 ? 0.508 : 0.319) : 0),
+      p.z
+    );
     hero.rotation.y = player.face;
-    hero.userData.animate(t, player.speed, player.y > 0.03, player.attack);
+    hero.userData.animate(t, player.speed, player.y > 0.03, player.attack, ride);
     this.guide.position.set(trail.x, 0, trail.z);
-    this.guide.rotation.y = trail.face;
+    if (ride) {
+      const a = player.face;
+      this.guide.position.set(p.x - 0.566 * sin(a), player.y + (fly ? 2 : 0.91), p.z - 0.566 * cos(a));
+    }
+
+    this.guide.rotation.y = ride ? player.face : trail.face;
     this.guide.userData.animate(t, trail.speed);
     this.light.position.set(p.x, 2.168, p.z);
     if (cam.view?.enabled) cam.clearViewOffset();
@@ -302,11 +327,32 @@ export class View {
       aim = S.aim && !home;
     cam.fov = home ? (portrait ? 65 : 52) : aim ? 42 : portrait ? 64 : 55;
     cam.updateProjectionMatrix();
-    let dist = home ? (portrait ? 5.48 : 4.846) : aim ? 4.39 : 6.026,
+    let dist = boss
+        ? portrait
+          ? 9.55
+          : 8
+        : ride
+          ? 7.75
+          : home
+            ? portrait
+              ? 5.48
+              : 4.846
+            : aim
+              ? 4.39
+              : 6.026,
       angle = p.yaw;
     let dx = sin(angle),
       dz = cos(angle);
-    this.noxu.visible = !home && !cinema && p.cards.includes(0);
+    if (realm) {
+      // Shorten the arm near the perimeter, so the camera stays in the courtyard.
+      const edge = id === 1 ? 19.9 : 22.12;
+      for (const [x, v] of [
+        [p.x, dx],
+        [p.z, dz],
+      ])
+        if (Math.abs(v) > 0.001) dist = Math.max(2.2, Math.min(dist, (Math.sign(v) * edge - x) / v));
+    }
+    this.noxu.visible = !home && !cinema && !ride && !boss && p.cards.includes(0);
     if (this.noxu.visible) {
       this.noxu.position.set(
         p.x - dz * 1.13 + 0.25 * dx,
@@ -328,11 +374,13 @@ export class View {
         }
       }
 
-    let h = (home ? 4.123 : 2.969) + player.pitch * dist + player.y * 0.42;
+    let h =
+      (boss ? 5.6 : ride ? (fly ? 5.67 : 4.3) : home ? 4.123 : 2.969) + player.pitch * dist + player.y * 0.42;
+    if (realm && dist < 5.4) h = Math.max(2.94, h * (0.54 + (0.46 * dist) / 5.4));
     cam.position.set(p.x + dx * dist, h, p.z + dz * dist);
     cam.lookAt(
       p.x - dx * (home ? 1.323 : 1.114),
-      (home ? 1.057 : 1.322) + player.y * 0.45 + (aim ? 0.36 : 0),
+      (fly ? 2.8 : boss ? 1.727 : ride ? 1.55 : home ? 1.057 : 1.322) + player.y * 0.45 + (aim ? 0.36 : 0),
       p.z - dz * (home ? 1.323 : 1.114)
     );
     if (cinema > 0) {
@@ -357,13 +405,27 @@ export class View {
     this.scene.fog.color.setRGB(0.14 + 0.369 * daylight, 0.158 + 0.54 * daylight, 0.304 + 0.63 * daylight);
     if (cinema > 5.34 && cinema < 5.98 && this.opts.motion)
       this.hemi.intensity += 6 * (1 - (cinema - 5.34) / 0.64);
-    this.space.update(t, cam.position);
-    if (home && S.ball) {
+    if (realm) {
+      this.scene.background.set(worlds[id].sky);
+      this.scene.fog.color.set(worlds[id].sky);
+      this.sun.intensity = id === 6 ? 1.54 : 2.07;
+      this.hemi.intensity = 1.91;
+      this.sky.material.color.set(0xffffff);
+      this.motes.material.color.set(worlds[id].color);
+      this.motes.position.y = ((t * 0.65) % 4) - 2;
+      if (this.opts.motion && S.road.arrive > 0) {
+        cam.position.y += S.road.arrive ** 2 * 3;
+        cam.lookAt(p.x, 1.46 + player.y * 0.51, p.z - 2.4);
+      }
+    } else this.motes.material.color.set(0xfffec8);
+    this.space.update(t, cam.position, S);
+    cam.updateMatrixWorld();
+    if (p.area === 'home' && S.ball) {
       const b = this.space.ball;
       b.position.copy(S.ball);
       b.rotation.z = -S.ball.x * 2.1;
     }
-    if (!home) {
+    if (p.area === 'town') {
       this.motes.position.set(sin(t * 0.23) * 1.197, 0.943 * sin(t * 0.623), cos(t * 0.118));
       this.npcs.forEach((m, i) => {
         const q = S.nearby[i];

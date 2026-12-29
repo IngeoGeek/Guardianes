@@ -209,7 +209,7 @@ export function fresh(avatar) {
     cards: [],
     done: [],
     xp: 0,
-    money: 0,
+    money: 15,
     hp: 100,
     food: 2,
     pantry: false,
@@ -233,5 +233,8 @@ export const controls = [
   ['Mochila', 'I', 'X', 'Retrato'],
   ['Misiones', 'M', 'Y', 'Objetivo'],
   ['Mapa', 'Tab', 'Vista o cruceta derecha', 'Mapa'],
+  ['Dimensiones', 'P', 'Menú y Dimensiones', 'Pausa y Dimensiones'],
+  ['Vehículo / bajar', 'F', 'A', 'Botón de acción'],
+  ['Descarga', 'F tras cinco aciertos', 'A tras cinco aciertos', 'Botón dorado'],
   ['Pausa / volver', 'Esc', 'Menú / B', 'Pausa / atrás'],
 ];

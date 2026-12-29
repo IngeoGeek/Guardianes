@@ -17,6 +17,7 @@ import {
   sin,
   cos,
 } from './shapes.js';
+import { district } from './city.js';
 import { chests } from './data.js';
 const wood = '#86482e',
   beam = '#543346',
@@ -330,8 +331,7 @@ function house(g, x, z, ang, w, d, h, wall, roof) {
     }
     // Gable ends and ridge beams.
     const pitch = Math.atan2(2.05, d / 2 + 0.41);
-    for (let i = 0; i < 10; i++)
-      box(a, wall, 0, h + 0.1 + i * 0.193, -0.092, d * (1 - i / 10), 0.202, 0.245);
+    for (let i = 0; i < 10; i++) box(a, wall, 0, h + 0.1 + i * 0.193, -0.092, d * (1 - i / 10), 0.202, 0.245);
     box(a, beam, 0, h + 0.84, 0, 0.16, 1.83, 0.16);
     const b = node(p, 0, h + 1.01, (s * (d / 2 + 0.41)) / 2);
     b.rotation.x = pitch * s;
@@ -427,7 +427,7 @@ function tower(g, x, z) {
         0.211,
         0.041
       ).rotation.z = -j * 0.5236;
-    rod(s, beam, [0, 7.457, 2.397], [0.75, 8.111, 2.397], 0.071, 0.036);
+
     rod(s, beam, [0, 7.457, 2.397], [-0.328, 6.951, 2.397], 0.09, 0.045);
     panes(s, 0, 3.278, 2.179, 1.247, 2.151);
   }
@@ -451,7 +451,7 @@ export function town(parent) {
     occluders.push({ obj, x, z, w, d });
   };
   const block = (x, z, w, d, tall = false) => solid.push({ x, z, w: w / 2, d: d / 2, tall });
-  surface(root, textile('grass', [14, 14]), 59, 59, -0.047);
+  surface(root, textile('grass', [29, 29]), 121, 121, -0.047);
   // Tile matching paths and circular plaza.
   let cobble = textile('stone', [1, 1]);
   cobble.map.repeat.set(8, 8);
@@ -510,6 +510,15 @@ export function town(parent) {
   });
   piece(0, -21.6, 2.5, 2.5, (o) => tower(o, 0, -21.6));
   block(0, -21.6, 4.47, 4.47, true);
+  // The stopped clock advances by one minute once the seven cores are restored.
+  const needles = [];
+  for (let i = 0; i < 4; i++) {
+    const dial = node(root, 0, 7.457, -21.6);
+    dial.rotation.y = i * half;
+    const hand = node(dial, 0, 0, 2.41);
+    rod(hand, beam, [0, 0, 0], [0, 1.017, 0], 0.071, 0.036);
+    needles.push(hand);
+  }
   const rotor = node(root, -18, 4.612, -17.53);
   cyl(g, cream, -18, 2.69, -19.24, 1.42, 2.3, 5.56, 12);
   cyl(g, '#c13f29', -18, 6.861, -19.24, 0.092, 1.781, 2.95, 12);
@@ -573,19 +582,19 @@ export function town(parent) {
   });
   for (let i = 0; i < 35; i++) {
     const a = (tau * i) / 35,
-      x = sin(a) * 31,
-      z = cos(a) * 31;
+      x = sin(a) * 57,
+      z = cos(a) * 57;
     if (i % 2 === 0) tree(g, x, z, 1.36 + r() * 0.808, r, false);
     rock(g, i % 2 ? '#548a63' : '#719c49', x, 0.027, z, 3.87, 1.42 + r() * 2, 4.4, 1);
   }
   for (const s of [-1, 1]) {
-    for (let i = -22; i <= 22; i += 4) {
+    for (let i = -50; i <= 50; i += 4) {
       for (let k = 0; k < 2; k++) {
         let a = node(g);
         a.rotation.y = k * half;
-        box(a, wood, i, 0.486, s * 23, 0.206, 0.967, 0.185);
-        box(a, '#a56440', i + 2, 0.765, s * 23, 4, 0.145, 0.107);
-        box(a, '#9b533e', i + 2, 0.35, s * 23, 4, 0.148, 0.13);
+        box(a, wood, i, 0.486, s * 51, 0.206, 0.967, 0.185);
+        box(a, '#a56440', i + 2, 0.765, s * 51, 4, 0.145, 0.107);
+        box(a, '#9b533e', i + 2, 0.35, s * 51, 4, 0.148, 0.13);
       }
     }
     for (let z of [-15, -6.844, 6.774, 12.759]) {
@@ -670,6 +679,7 @@ export function town(parent) {
     box(g, gold, x, 3.513, -17.837, 0.661, 0.658, 0.035).rotation.z = 0.785;
     box(g, '#4071d8', x, 3.513, -17.816, 0.499, 0.499, 0.029).rotation.z = 0.785;
   }
+  const cityUpdate = district(root, g, solid, occluders);
   bake(g);
   // Soft shadows under the silhouettes still ground the scene without a shadow map.
   const shadeMap = tex(96, (ctx) => {
@@ -714,7 +724,12 @@ export function town(parent) {
     solid,
     occluders,
     treasure,
-    update(t) {
+    update(t, cam, S) {
+      cityUpdate(S, t);
+      for (const hand of needles) {
+        hand.visible = occluders[homes.length].obj.visible;
+        hand.rotation.z = (-(S?.p?.journey?.homecoming ? 8 : 7) * tau) / 60;
+      }
       rotor.rotation.z = t * 0.389;
       diamond.rotation.y = t * 1.267;
       diamond.position.y = 3 + 0.15 * sin(t * 2);

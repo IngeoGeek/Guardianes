@@ -178,15 +178,19 @@ export function person(a, job = -1) {
   }
   bake(head);
   shade(root, 0.41, 0.34);
-  root.userData.animate = (t, speed, jump, attack) => {
+  root.userData.animate = (t, speed, jump, attack, mounted = false) => {
     const f = sin(t * 11) * Math.min(speed, 1);
     body.position.y = 0.65 + Math.abs(f) * 0.052 + 0.013 * sin(t * 3.4);
-    body.rotation.x = speed * 0.103;
+    body.rotation.x = mounted ? 0.18 : speed * 0.103;
     head.rotation.x = 0.034 * sin(t * 2.3);
     head.rotation.y = 0.077 * sin(t * 1.7);
     for (let i = 0; i < 2; i++) {
-      legs[i].rotation.x = (jump ? 0.49 : f * 0.76) * (i ? -1 : 1);
-      arms[i].rotation.x = i && attack > 0 ? -1.45 : (jump ? -0.77 : f * 0.78) * (i ? 1 : -1);
+      legs[i].rotation.x = mounted ? -1.29 : (jump ? 0.49 : f * 0.76) * (i ? -1 : 1);
+      arms[i].rotation.x = mounted
+        ? -1.24
+        : i && attack > 0
+          ? -1.45
+          : (jump ? -0.77 : f * 0.78) * (i ? 1 : -1);
       arms[i].rotation.z = (i ? 1 : -1) * (0.125 + (jump ? 1 : 0));
     }
     scarf.rotation.y = sin(t * 5) * 0.12 - 0.23 * speed;
