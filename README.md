@@ -1,6 +1,6 @@
 # Guardianes de las Dimensiones
 
-**El despertar de los siete núcleos · Versión 4.9.1 · Metrópolis**
+**El despertar de los siete núcleos · Actualización 5.10 · El fin del multiverso**
 
 [**Jugar en el navegador**](https://ingeogeek.github.io/Guardianes/)
 
@@ -20,7 +20,7 @@ Las seis cartas dan poderes acumulativos en cuanto las consigues. El códice exp
 
 ## Del meteorito al minuto perdido
 
-En una partida de la versión 1.1, usa **Continuar → Pausa → Dimensiones → Tierra** cuando hayas visto el meteorito. El portal al pie de la torre también lleva al valle. Para saltar el prólogo sin borrar la partida anterior, elige **4.9.1 · Metrópolis → Empezar en el meteorito** en la portada. Se necesita una casilla libre.
+En una partida de la versión 1.1, usa **Continuar → Pausa → Dimensiones → Tierra** cuando hayas visto el meteorito. El portal al pie de la torre también lleva al valle. Para saltar el prólogo sin borrar la partida anterior, elige **5.10 · El fin del multiverso → Empezar en el meteorito** en la portada. Se necesita una casilla libre.
 
 En **Lumaria**, abre el mapa y marca **Tienda**, **Moto** o **Carro**. Avanza en la dirección de Solovino. Al llegar, usa el botón de acción para entrar o subirte. Puedes conducir libremente y repartir paquetes en las catorce balizas por la ciudad. Cada entrega da 12 Elyx y 25 XP. Baja en un espacio libre. Hay ocho tiendas abiertas, entre ellas Mercado Elyx, Cafetería Aurora, Taller Nova y Botica Estelar, más cuatro comercios de los nuevos barrios. Compra alimentos, pociones, amuletos, pintura y mejoras de motor.
 
@@ -33,10 +33,20 @@ Juega a la pelota en casa para conseguir la séptima carta, **Solovino**. La Hue
 | Astralyon | Elige una nave, recorre órbitas, rescata especies, construye una base y conoce a los Xelorianos | Omega-X |
 | Cryonix | Enciende los faros de la ciudad congelada y rescata criaturas de hielo | Glacior |
 | Aquarion | Pilota el submarino, encuentra a los coralinos y rescata criaturas legendarias | Abyssor |
-| Ignathor | Esquiva las erupciones de la caldera | Magmorth |
-| Nullex | Identifica el eco real y vuelve a casa | Zarkhion |
+| Ignathor | Esquiva las erupciones, forja una armadura, fusiona criaturas y protege las grietas | Magmorth |
+| Nullex | Resuelve las runas, evoluciona a Noxu y decide el destino de los siete mundos | Zarkhion |
 
-La campaña principal llega a **4.9**, incluida la batalla de Abyssor. Ignathor y Nullex se conservan como expediciones Eco de la versión anterior, con sus jefes y desenlace. Todavía no se desarrollan individualmente las etapas 4.10–5.10 del tablero. Cada victoria desbloquea únicamente la siguiente dimensión.
+La campaña llega a **5.10**. Cada victoria desbloquea únicamente la siguiente dimensión; puedes regresar a los mundos que ya visitaste.
+
+## Actualización 5.10
+
+- **4.10:** descubre el origen de Noxu en Aquarion.
+- **5.1–5.4:** recorre Ignathor, reúne materiales para una armadura mítica, elige una fusión elemental y vence a Magmorth.
+- **5.5–5.6:** estabiliza las grietas y combate tres invasiones de ecos.
+- **5.7–5.9:** resuelve el enigma de Nullex, consigue la evolución celestial de Noxu y enfréntate a las tres fases de Zarkhion.
+- **5.10:** decide entre tres finales, completa las misiones del epílogo en Lumaria y vuelve a empezar con Nueva Partida+ sin sustituir la anterior.
+
+La nueva iluminación, las sombras cel y los contornos de personajes y guardianes dan un aspecto de animación 3D. Los modelos son estilizados y las misiones del tablero se adaptan a retos breves para navegador. Los controles del mando implementan el estándar Gamepad; no se ha verificado el rendimiento en una Xbox física.
 
 ## Lumaria ampliada
 
@@ -50,8 +60,8 @@ Cada partida anterior conserva núcleos, monedas, cartas y recompensas. Las misi
 
 | Acción | Teclado y ratón | Mando de Xbox compatible | Pantalla táctil |
 | --- | --- | --- | --- |
-| Moverse y correr | WASD o flechas, Mayús para correr | Palanca izquierda | Palanca virtual hasta el borde |
-| Girar la cámara | Arrastrar o Q y E | Palanca derecha | Deslizar sobre el mundo |
+| Moverse y correr | WASD o flechas, Mayús para correr | Palanca izquierda, L3 para correr | Palanca virtual hasta el borde |
+| Girar la cámara | Arrastrar o Q y E | Palanca derecha, R3 para centrar | Deslizar sobre el mundo |
 | Hablar, abrir o recoger | F o Intro | A | Botón de acción |
 | Saltar | Espacio | A sin acción cercana | Salto |
 | Orientarse con Solovino | G | Cruceta arriba | Huella |

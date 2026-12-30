@@ -41,11 +41,11 @@ export function book(p, section = 0, page = 0) {
       .split("|")
       .map(
         (s, i) =>
-          `<div class="codeLine"><span>${page + 1}.${i + 1}</span>${s}${page < 3 || (page === 3 && i < 9) ? " · Jugable" : ""}</div>`,
+          `<div class="codeLine"><span>${page + 1}.${i + 1}</span>${s} · Jugable</div>`,
       )
       .join(
         "",
-      )}</div><p class="muted">Historia hasta la 4.9: explora Lumaria, Drakoria, Astralyon, Cryonix y Aquarion. Ignathor y Nullex siguen disponibles como expediciones Eco. Las etapas posteriores están previstas.</p>`
+      )}</div><p class="muted">Historia 5.10: siete dimensiones, tres finales, tres misiones de epílogo y Nueva Partida+. Las cincuenta etapas están disponibles.</p>`
   );
 }
 export function map(p, g) {
@@ -73,5 +73,5 @@ export function quests(p) {
   return `<h3>El reloj de las 7:07</h3><p>Descubre por qué los relojes dejaron de avanzar. Encuentra a los tres vecinos y reúne sus pistas en el orden que quieras.</p><div class="stack">${neighbors.map((n, i) => `<button class="slot" data-act="track:${i}">${face(n.face)}<span>${n.name}<small>${p.done.includes(i) ? n.clue : n.task}</small></span>${ic(p.done.includes(i) ? "check" : "compass")}</button>`).join("")}</div><div class="actions">${button("map", "Mapa", "map")}${button("book", "Códice", "book")}</div><p class="muted">${p.paw ? "✓ Huella de oro · Solovino se llevó la pelota a su tapete." : "Opcional · ¿Qué hará Solovino si le lanzas la pelota que está en la sala?"}</p>`;
 }
 export function help(index) {
-  return `<div class="tabs">${["Teclado", "Xbox", "Táctil"].map((s, i) => button("help:" + i, s, "", "slim " + (i === index ? "on" : ""))).join("")}</div>${controls.map((a) => `<div class="row"><span>${a[0]}</span><span class="detail">${a[index + 1]}</span></div>`).join("")}<p class="muted">${["También puedes usar los números 1, 2 y 3 en el reto de Lía.", "Conecta un mando al dispositivo y pulsa un botón. Usa la cruceta en los menús y A para elegir. El botón Xbox lo gestiona tu sistema.", "Arrastra en el lado derecho de la pantalla para girar la cámara. En horizontal hay más espacio."][index]}</p>`;
+  return `<div class="tabs">${["Teclado", "Xbox", "Táctil"].map((s, i) => button("help:" + i, s, "", "slim " + (i === index ? "on" : ""))).join("")}</div>${controls.map((a) => `<div class="row"><span>${a[0]}</span><span class="detail">${a[index + 1]}</span></div>`).join("")}<p class="muted">${["También puedes usar los números 1, 2 y 3 en el reto de Lía.", "Conecta el mando y pulsa un botón. Cruceta o palanca izquierda para desplazarte por los menús, A para elegir, B para volver. R3 centra la cámara. El botón Xbox lo gestiona la consola.", "Arrastra en el lado derecho de la pantalla para girar la cámara. En horizontal hay más espacio."][index]}</p>`;
 }

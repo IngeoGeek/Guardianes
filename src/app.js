@@ -17,6 +17,7 @@ import {
   perks,
   newHero,
   fresh,
+  newPlus,
   level,
   rank,
   hoops,
@@ -32,6 +33,8 @@ import {
   portal,
   place,
   worlds,
+  endings,
+  epilogue,
   cores,
   vehicleNames,
 } from "./realms.js";
@@ -164,7 +167,7 @@ function panel(
   layer.className = type;
   layer.innerHTML = `<section role="dialog" aria-modal="true" aria-label="${title || "Diálogo"}" class="${type === "talk" ? "dialog" : "sheet"} ${wide ? "wide" : ""}">${close ? '<div class="close">' + orb(close, "Volver", "x") + "</div>" : ""}${tag ? '<span class="eyebrow">' + tag + "</span>" : ""}${title ? "<h2>" + title + "</h2>" : ""}${html}</section>`;
   if (last) layer.querySelector(`[data-act="${last}"]`)?.focus();
-  else layer.firstElementChild.scrollTop = 0;
+  else {layer.firstElementChild.scrollTop=0;if(gamepad){(layer.querySelector("#primary")||layer.querySelector("button.gold:not(:disabled)")||layer.querySelector("button[data-act]:not([data-act=back]):not([data-act=resume]):not(:disabled)"))?.focus({preventScroll:true});}}
   dirty = true;
 }
 function resume() {
@@ -239,7 +242,7 @@ function pause() {
   panel(
     "pause",
     "Pausa",
-    `<div class="stack">${btn("resume", "Seguir jugando", "play", "btn gold")}<div class="pair">${btn("map", "Mapa", "map")}${btn("bag", "Mochila", "bag")}${btn("quests", "Misiones", "compass")}${btn("book", "Códice", "book")}</div>${btn("atlas", "Dimensiones", "star")}${btn("settings", "Configuración y controles", "gear")}${game.trial || game.road.play ? btn("abandon", "Salir de la prueba", "back") : ""}${btn("title", "Guardar e ir al inicio", "home")}</div>`,
+    `<div class="stack">${btn("resume", "Seguir jugando", "play", "btn gold")}<div class="pair">${btn("map", "Mapa", "map")}${btn("bag", "Mochila", "bag")}${btn("quests", "Misiones", "compass")}${btn("book", "Códice", "book")}</div>${btn("atlas", "Dimensiones", "star")}${current().journey.homecoming ? btn("epilogue","Epílogo y Nueva Partida+","star") : ""}${btn("settings", "Configuración y controles", "gear")}${game.trial || game.road.play ? btn("abandon", "Salir de la prueba", "back") : ""}${btn("title", "Guardar e ir al inicio", "home")}</div>`,
     {
       tag: `${current().avatar.name} · ${place(current())} · Casilla ${idx + 1}`,
     },
@@ -456,7 +459,7 @@ function openAtlas() {
       !!(game?.trial || game?.road.play),
       slots.some((s) => !s),
     ),
-    { wide: true, tag: "Atlas de los núcleos · 4.9.1" },
+    { wide: true, tag: "Atlas de los núcleos · 5.10" },
   );
 }
 function onGame(id, v) {
@@ -511,28 +514,24 @@ function onGame(id, v) {
         atlasUI.shopMenu(current()),
         { tag: "Mercado · Tierra" },
       );
+    case "fusion":
+      return panel("fusion","Forja de la unión",
+        '<p>Elige dos aliados. No perderás ninguna criatura; sus energías se combinarán.</p><div class="fusionGrid">'+
+        [["Flaryx","Voltaris","Tormenta ígnea","Ataque +1; descarga +4",1,5],["Crywolf","Aquaris","Marea cristalina","Un escudo extra por combate",2,4]].map(([a,b,t,h,x,y],i)=>'<button class="fusionChoice" data-act="fuse:'+i+'"><div class="pair"><div class="card">'+guide.card(x)+'</div><div class="card">'+guide.card(y)+'</div></div><strong>'+t+'</strong><small>'+a+' + '+b+' · '+h+'</small></button>').join("")+'</div>',
+        {tag:"Ignathor · 5.3",wide:true});
     case "homecoming":
-      return panel(
-        "homecoming",
-        "Dos puertas idénticas",
-        '<p>En una casa, Solovino esconde la pelota en la cocina. En la otra la acuesta con cuidado sobre su tapete. Recuerda a tu perro. ¿Cuál es tu hogar?</p><div class="actions">' +
-          btn("resolve:0", "La cocina") +
-          btn("resolve:1", "El tapete de Solovino", "paw", "btn gold") +
-          "</div>",
-      );
+      if(game.road.j.cores!==7||game.road.j.homecoming)return;
+      return panel("homecoming","El destino de las siete dimensiones",
+        '<p>La séptima llave brilla. Ya no tienes que obedecer a nadie. ¿Qué harás con el poder de los núcleos?</p><div class="endingGrid">'+endings.map((e,i)=>'<button class="endingChoice" data-act="resolve:'+i+'">'+atlasUI.landmark([0,1,2][i])+'<span><strong>'+e.name+'</strong><small>'+e.short+'</small></span></button>').join("")+'</div>',
+        {tag:"5.10 · Tres destinos posibles",wide:true});
     case "resolution":
       game.road.moveTo("town");
-      $("toast").hidden = true;
-      return dialog(
-        "ending",
-        "sol",
-        "Lumaria · 7:08",
-        "La aguja avanza. En las siete dimensiones, por fin, llega el minuto siguiente.",
-        "Solovino deja la pelota en su tapete. Noxu se acurruca a su lado. Siete núcleos, siete amigos y una mañana entera para jugar. +707 XP.",
-        "Ver créditos",
-        "endCredits",
-        false,
-      );
+      $("toast").hidden=true;
+      return dialog("ending","sol","Lumaria · 7:08",v?.name||"El tiempo vuelve a correr",
+        (v?.story||"Solovino deja la pelota en el tapete.")+" +707 XP · +70 Elyx.",
+        "Ver créditos","endCredits",false);
+    case "post":
+      return panel("chapter",v.name,'<p>'+v.story+'</p><div class="row rewards">+180 XP · +35 Elyx</div><div class="actions">'+btn("resume","Seguir explorando")+btn(v.last?"epilogue":"pawguide",v.last?"Ver Nueva Partida+":"Siguiente misión","paw","btn gold")+'</div>',{tag:"Epílogo · 5.10"});
     case "fx":
       return effect(v);
     case "msg":
@@ -743,9 +742,29 @@ async function act(keyName) {
     case "judge":
       game.road.judgment(i);
       break;
-    case "resolve":
-      game.road.resolve(i);
+    case "fuse": game.road.chooseFusion(i);break;
+    case "resolve": game.road.resolve(i);break;
+    case "epilogue": {
+      const j=current()?.journey;if(!j?.homecoming)break;
+      panel("epilogue","Después de los siete núcleos",'<p>Final: <b>'+endings[j.ending??1].name+'</b></p><div class="stack">'+epilogue.map((q,n)=>'<div class="slot"><span>'+q.name+'<small>'+(n<j.post?"Completada":q.action)+'</small></span>'+ic(n<j.post?"check":"compass")+'</div>').join("")+'</div><div class="actions">'+(j.post<epilogue.length?btn("postguide","Continuar epílogo","paw","btn gold"):"")+btn("newplus","Nueva Partida+","star")+'</div><p class="muted">Nueva Partida+ conserva niveles, cartas, equipo y Elyx en una casilla nueva. Los jefes son un 20 % más fuertes por ciclo (hasta +60 %).</p>',{tag:"5.10 · Epílogo"});
       break;
+    }
+    case "postguide":{
+      const j=current()?.journey;if(!j?.homecoming||!epilogue[j.post])break;
+      if(current().area!=="town"&&!game.road.moveTo("town"))break;
+      game.road.follow=null;resume();game.sniff();break;
+    }
+    case "newplus":{
+      if(!current()?.journey.homecoming)break;
+      if(!slots.some(s=>!s)){toast("No hay una casilla libre. Libera una desde Partidas antes de empezar.");break;}
+      panel("ngplus","Nueva Partida+",'<p>Reinicia los siete portales en una casilla libre. Tu partida original se conservará, así como tu personaje, rango y equipo.</p><div class="actions">'+btn("epilogue","Cancelar")+btn("confirmplus","Empezar de nuevo","play","btn gold")+'</div>');
+      break;
+    }
+    case "confirmplus":{
+      if(!current()?.journey.homecoming)break;
+      const free=slots.findIndex(s=>!s);if(free<0){toast("No hay una casilla libre.");break;}
+      const next=newPlus(current());save();idx=free;await start(next);break;
+    }
     case "homecoming":
       onGame("homecoming");
       break;
@@ -969,7 +988,7 @@ async function act(keyName) {
       panel(
         final ? "finished" : "credits",
         final ? "Los siete núcleos" : "Créditos",
-        `<div class="credits"><img src="art/titulo.webp" alt="Guardianes de las Dimensiones"><small>Creador y director</small><strong>Matías</strong><small>Apoyo, enseñanza y desarrollo</small><strong>Papá de Matías</strong><small>Historia y criaturas</small><strong>Matías y ChatGPT</strong><small>Versión web</small><strong>Three.js · Codex</strong><small>Prototipo original</small><strong>Pillowfort</strong>${final ? "<p>7:08 · El tiempo vuelve a correr<br>¡Gracias por jugar y salvar las siete dimensiones!</p>" : ""}</div>${final ? '<div class="actions">' + btn("title", "Inicio", "home") + btn("resume", "Seguir explorando", "compass", "btn gold") + "</div>" : ""}`,
+        `<div class="credits"><img src="art/titulo.webp" alt="Guardianes de las Dimensiones"><small>Creador y director</small><strong>Matías</strong><small>Apoyo, enseñanza y desarrollo</small><strong>Papá de Matías</strong><small>Historia y criaturas</small><strong>Matías y ChatGPT</strong><small>Versión web</small><strong>Three.js · Codex</strong><small>Prototipo original</small><strong>Pillowfort</strong>${final ? "<p>7:08 · "+ (current()?.journey.choice||"El tiempo vuelve a correr")+"<br>¡Gracias por jugar y salvar las siete dimensiones!</p>" : ""}</div>${final ? '<div class="actions">' + btn("title", "Inicio", "home") + btn("epilogue", "Epílogo y Nueva Partida+", "star", "btn gold") + btn("resume","Explorar","compass") + "</div>" : ""}`,
         { close: final ? "resume" : "back" },
       );
       break;
@@ -1083,7 +1102,7 @@ let held = new Set(),
   aim = false,
   prevPad = [],
   padAxes = [0, 0, 0, 0],
-  padButton = false;
+  padButton = false, padNav=0,padRepeat=0;
 function reset() {
   held.clear();
   joyX = joyZ = 0;
@@ -1117,7 +1136,7 @@ function input() {
       held.has("ShiftLeft") ||
       held.has("ShiftRight") ||
       Math.hypot(joyX, joyZ) > 0.93 ||
-      Math.hypot(padAxes[0], padAxes[1]) > 0.88,
+      Math.hypot(padAxes[0], padAxes[1]) > 0.88 || prevPad[10],
     turn: (pressed("KeyQ") - pressed("KeyE") - padAxes[2]) * 2.42,
     pitch: padAxes[3] * 0.816,
     aim: held.has("KeyK") || aim || prevPad[6],
@@ -1308,16 +1327,14 @@ for (let name of ["pointerup", "pointercancel"])
       rt = false;
   });
 function pollPad() {
-  let pad = Array.from(navigator.getGamepads?.() || []).find(
-    (p) => p?.connected,
-  );
+  let pad;try{pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected);}catch{}
   if (!pad) {
     padAxes.fill(0);
-    prevPad = [];
+    prevPad = [];padNav=0;padRepeat=0;
     gamepad = false;
     return;
   }
-  let now = pad.buttons.map((b) => b.pressed),
+  let now = pad.buttons.map((b) => b.pressed || b.value>0.57),
     hit = (i) => now[i] && !prevPad[i];
   padAxes = [0, 1, 2, 3].map((i) =>
     Math.abs(pad.axes[i]) > 0.19 ? pad.axes[i] : 0,
@@ -1327,6 +1344,7 @@ function pollPad() {
   else if (hit(1)) send("back");
   else if (hit(9)) send("pause");
   else if (playing()) {
+    if(hit(11)&&game){game.player.pitch=0;const t=game.target;if(t)game.p.yaw=Math.atan2(game.p.x-t[0],game.p.z-t[1]);}
     for (const [n, a] of [
       [2, "bag"],
       [3, "quests"],
@@ -1496,7 +1514,7 @@ function updateHud() {
     if (k)
       banner.innerHTML =
         "<strong>" +
-        k.title +
+        k.title + (r.id===6?" · Fase "+k.phase+"/3":"") +
         " · " +
         k.hp +
         " / " +

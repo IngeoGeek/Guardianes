@@ -1,6 +1,7 @@
 import * as T from "../lib/three.module.min.js";
 import {
   node,
+  inkOutline,
   box,
   cyl,
   egg,
@@ -78,11 +79,22 @@ export class View {
     this.scene.add(this.sky);
     this.rooms = {};
     this.world = node(this.scene);
-    this.guide = dog();
+    this.guide = inkOutline(dog());
     this.world.add(this.guide);
-    this.noxu = echo();
+    this.noxu = inkOutline(echo());
     glow(this.noxu, 0xaf43ff, 0, 0.137, 0, 1.67, 0.57);
     this.world.add(this.noxu);
+    this.celestial=node(this.noxu);
+    for(let i=0;i<3;i++){
+      let orbit=ring(this.celestial,i===1?"!#f3ceff":"!#ad6cff",0,.55,0,.81+i*.12,.024);
+      orbit.rotation.x=1.02+i*.46;orbit.rotation.z=i*1.06;
+      gem(this.celestial,"!#bdfcff",Math.sin(i*2.094)*.8,.55,Math.cos(i*2.094)*.8,.095,.17);
+    }
+    glow(this.celestial,0xd58aff,0,.62,0,2.7,.45);this.celestial.visible=false;
+    this.coreHalo=node(this.world);
+    for(let i=0;i<7;i++){let a=i*tau/7;gem(this.coreHalo,"!"+worlds[i].color,Math.sin(a)*1.5,.4,Math.cos(a)*1.5,.09,.16)}
+    this.coreHalo.visible=false;
+
     this.dais = node(this.scene);
     cyl(this.dais, "#283a6e", 0, -0.115, 0, 1.044, 1.119, 0.218, 48);
     for (let r of [0.85, 1.045])
@@ -165,7 +177,14 @@ export class View {
   }
   avatar(a) {
     if (this.hero) free(this.hero);
-    this.hero = person(a);
+    this.hero = inkOutline(person(a));
+    this.armor=node(this.hero);
+    for(let side of [-1,1]){
+      gem(this.armor,"#e5a844",side*.32,1.09,-.01,.13,.15);
+      box(this.armor,"#edc16a",side*.21,.91,-.28,.10,.36,.08);
+    }
+    ring(this.armor,"!#ffda65",0,.75,0,.35,.026).rotation.x=Math.PI/2;
+    bake(this.armor);this.armor.visible=false;
     this.scene.add(this.hero);
   }
   room(name) {
@@ -320,6 +339,7 @@ export class View {
       this.preview = JSON.stringify(a);
     }
     this.world.visible = false;
+    if(this.coreHalo) this.coreHalo.visible=false;
     this.dais.visible = true;
     this.sky.visible = !!this.sky.material.map.image;
     this.scene.background.set(0x4486c4);
@@ -387,6 +407,12 @@ export class View {
       hero.position.y = player.y + 0.43;
     }
     hero.rotation.y = player.face;
+    if(this.armor)this.armor.visible=!!S.road.j.armor;
+    this.celestial.visible=!!S.road.j.noxuFinal;
+    this.celestial.rotation.y=t*.8;
+    this.noxu.scale.setScalar(S.road.j.noxuFinal?1.21:1);
+    this.coreHalo.visible=!!S.road.j.homecoming&&!home&&!boss&&!ride;
+    this.coreHalo.position.set(p.x,0,p.z);this.coreHalo.rotation.y=t*.31;
     hero.userData.animate(
       t,
       player.speed,
@@ -448,7 +474,7 @@ export class View {
       }
     }
     this.noxu.visible =
-      !home && !cinema && !ride && !boss && p.cards.includes(0);
+      !home && !cinema && !ride && (!boss || S.road.j.noxuFinal) && p.cards.includes(0);
     if (this.noxu.visible) {
       this.noxu.position.set(
         p.x - dz * 1.13 + 0.25 * dx,
@@ -499,6 +525,7 @@ export class View {
       this.meteor.visible = k > 0 && k < 1;
     }
     if (!realm) hero.visible = true;
+    this.sun.color.set(0xffead1);
     const phi = (p.time * tau) / 245,
       daylight = home
         ? 1
@@ -513,8 +540,8 @@ export class View {
       daylight ** 1.1,
     );
     this.hemi.color.set(home ? 0xfff2e5 : 0xc4d7ff);
-    this.hemi.intensity = home ? 2.051 : 1.193 + daylight * 0.649;
-    this.sun.intensity = home ? 1.665 : daylight * 2.246;
+    this.hemi.intensity = home ? 1.9 : 1.09 + daylight * 0.70;
+    this.sun.intensity = home ? 1.55 : daylight * 2.14;
     this.sun.position.set(home ? -4 : -19, home ? 8 : 23, home ? -5 : 10);
     this.sun.target.position.set(
       p.area === "town" ? p.x : 0,
@@ -536,7 +563,8 @@ export class View {
     if (realm) {
       this.scene.background.set(worlds[id].sky);
       this.scene.fog.color.set(worlds[id].sky);
-      this.sun.intensity = id === 6 ? 1.54 : 2.07;
+      this.sun.intensity = id === 6 ? 1.85 : 2.07;
+      if(id===5)this.sun.color.set(0xffbf89);else if(id===6)this.sun.color.set(0xc9abff);else this.sun.color.set(0xffead1);
       this.hemi.intensity = 1.91;
       this.sky.material.color.set(0xffffff);
       if (p.area === "lab") {

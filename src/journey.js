@@ -7,6 +7,9 @@ import {
 } from "./metropolis.js";
 import {
   worlds,
+  quests,
+  endings,
+  epilogue,
   portal,
   currentQuest,
   isRealm,
@@ -87,6 +90,7 @@ export class Journey {
       return this.follow?.[2] || (this.vehicle === 0 ? "Moto · Paseo libre" : "Carro · Paseo libre");
     if (this.p.area === "shop")
       return shops[this.j.shopIndex]?.name || "Mercado Elyx";
+    if(this.p.area==="town"&&this.j.homecoming&&epilogue[this.j.post]&&!this.follow)return "Epílogo · "+epilogue[this.j.post].name;
     if (!this.active)
       return this.follow
         ? this.follow[2]
@@ -104,7 +108,7 @@ export class Journey {
     if (this.boss)
       return this.boss.knight
         ? "Torneo · " + (this.boss.wave + 1) + "/7"
-        : worlds[this.id].name + " · Jefe";
+        : this.boss.raid ? "Invasión · "+(this.boss.wave+1)+"/3" : worlds[this.id].name + " · Jefe";
     return q.version + " · " + q.label;
   }
   event(name, v) {
@@ -132,6 +136,7 @@ export class Journey {
           ...cargoStops[j.delivered % cargoStops.length],
           "Baliza de reparto",
         ];
+      if(p.area==="town"&&j.homecoming&&epilogue[j.post])return [...epilogue[j.post].pos,epilogue[j.post].name];
       if (p.end && j.progress[0] >= 6 && j.progress[0] < 8)
         return [...labDoor, "Laboratorio secreto"];
       return p.end
@@ -150,7 +155,7 @@ export class Journey {
     if (p.area === "lab" && this.stage >= 8)
       return [0, 16.5, "Salida a Lumaria"];
     if (q?.kind === "collect") {
-      const n = j.collect[q.version] || 0,
+      const n = Math.min(q.items.length-1,j.collect[q.version] || 0),
         a = q.items[n];
       return [a[1], a[2], a[0]];
     }
@@ -171,7 +176,7 @@ export class Journey {
       let alive = animals
         .map((a, i) => [...wild(i, p.time), a.name, i])
         .filter((a) => !j.animals.includes(a[3]));
-      return alive.sort((a, b) => dist2(p, a) - dist2(p, b))[0].slice(0, 3);
+      return alive.sort((a, b) => dist2(p, a) - dist2(p, b))[0]?.slice(0,3) || [0,0,"Rescates completados"];
     }
     return [q.x, q.z, q.label];
   }
@@ -185,6 +190,8 @@ export class Journey {
           : null;
     if (p.area === "town") {
       if (this.drive) return ["leave", "Bajar · " + vehicleNames[this.vehicle]];
+      const post=epilogue[j.post];
+      if(j.homecoming&&post&&dist2(p,post.pos)<2.45)return ["post",post.action];
       let si = shops.findIndex((s) => dist2(p, s.pos) < 2.25);
       if (si >= 0) return ["store", "Entrar · " + shops[si].name, si];
       if (dist2(p, labDoor) < 3)
@@ -237,7 +244,7 @@ export class Journey {
           ? ["homecoming", "Elegir la puerta"]
           : ["atlas", "Viajar"]
         : null;
-    return near(p, q.x, q.z, q.kind === "boss" || q.kind === "knight" ? 5 : 2.6)
+    return near(p, q.x, q.z, ["boss","knight","raid"].includes(q.kind) ? 5 : 2.6)
       ? ["task", q.action]
       : null;
   }
@@ -449,7 +456,14 @@ export class Journey {
       case "burst":
         this.strike(true);
         break;
+      case "post": {
+        const post=epilogue[j.post];if(!j.homecoming||!post)return false;
+        j.post++;this.follow=null;p.xp+=180;p.money+=35;this.flare(p.x,p.z);this.fx(5);this.save();
+        this.event("post",{...post,last:j.post===epilogue.length});break;
+      }
       case "task":
+        if(q.kind==="fusion"){this.event("fusion");break;}
+        if(q.kind==="ending"){this.event("homecoming");break;}
         if (q.kind === "gate") {
           this.complete(true);
           this.moveTo("rift1");
@@ -460,7 +474,7 @@ export class Journey {
           break;
         }
         if (
-          ["ride", "lock", "boss", "dragon", "knight", "king"].includes(q.kind)
+          ["ride", "lock", "boss", "dragon", "knight", "king", "raid"].includes(q.kind)
         ) {
           this.event("brief", q.kind);
           break;
@@ -487,7 +501,11 @@ export class Journey {
       if (id === 0) j.progress[0] = 9;
     }
     if (id === 1 && q.kind === "lock") j.sword = true;
-    const xp = won ? 450 : q.kind === "knight" ? 340 : 110,
+    if(q.version==="5.2")j.armor=true;
+    if(q.version==="5.8")j.noxuFinal=true;
+    const card={"1.2":0,"2.3":1,"3.6":3,"4.3":2,"4.8":4,"5.1":5}[q.version];
+    if(card!==undefined&&!p.cards.includes(card))p.cards.push(card);
+    const xp = won ? 450 : ["knight","raid"].includes(q.kind) ? 340 : 110,
       money = won ? 55 : q.kind === "shop" ? 0 : 14;
     p.xp += xp;
     p.money += money;
@@ -515,23 +533,28 @@ export class Journey {
       );
     this.complete();
   }
+  chooseFusion(which){
+    if(this.q?.kind!=="fusion"||![0,1].includes(which))return;
+    this.j.fusion=which;
+    this.complete();
+  }
   resolve(which) {
-    if (this.j.cores !== 7 || this.j.homecoming) return;
-    if (which !== 1)
-      return this.msg(
-        "El perro de esa casa ladra al revés. Escucha a Solovino.",
-      );
+    if (this.j.cores !== 7 || this.j.homecoming || !endings[which]) return;
     this.j.homecoming = true;
-    this.p.xp += 707;
+    this.j.choice=endings[which].name;
+    this.j.ending=which;
+    this.j.progress[6]=quests[6].length;
+    this.p.xp += 707;this.p.money+=70;
     this.fx(5);
     this.save();
-    this.event("resolution");
+    this.event("resolution",endings[which]);
   }
   start() {
     const { g, p, id, q } = this;
     if (
       !q ||
       this.play ||
+      !["ride","lock","boss","dragon","knight","raid"].includes(q.kind) ||
       !this.active ||
       (id === 0 && this.stage >= 6 && p.area !== "lab")
     )
@@ -546,6 +569,8 @@ export class Journey {
       Object.assign(p, { x: 0, z: 14, yaw: 0 });
       k.left = id === 4 ? 11 : 55;
       k.flash = 2.4;
+      k.shields=(p.cards.includes(2)?1:0)+(this.j.amber?1:0);
+      k.rescue=!!p.paw;
       k.steer = 0.5;
     } else if (q.kind === "dragon") {
       k.hp = 3;
@@ -553,18 +578,21 @@ export class Journey {
       p.z = -0.5;
       p.x = -11;
       p.yaw = 0;
-    } else if (["boss", "knight"].includes(q.kind)) {
-      const knight = q.kind === "knight";
+    } else if (["boss", "knight","raid"].includes(q.kind)) {
+      const knight = q.kind === "knight",raid=q.kind==="raid";
       p.x = 0;
       p.z = 6;
       p.yaw = 0;
       p.hp = 100;
       let [title, move, a, b, hp] = fights[id];
       if (knight) hp = 6;
+      if(raid){hp=24;title="Eco de Kronex";}
+      if(id===6)hp=124;
+      if(this.j.cycle)hp=Math.ceil(hp*(1+Math.min(this.j.cycle,3)*.2));
       Object.assign(k, {
         type: "fight",
         wave: 0,
-        knight,
+        knight,raid,phase:1,
         hp,
         max: hp,
         title: knight ? "Caballero 1" : title,
@@ -576,7 +604,7 @@ export class Journey {
         turn: 0,
         charge: 0,
         rescue: !!p.paw,
-        shields: (this.j.amber ? 1 : 0) + (p.cards.includes(2) ? 1 : 0),
+        shields: (this.j.amber ? 1 : 0) + (p.cards.includes(2) ? 1 : 0)+(this.j.fusion===1?1:0),
         hit: 0,
         guard: 0,
         death: 0,
@@ -626,13 +654,13 @@ export class Journey {
     } else k.charge = Math.min(5, k.charge + 1);
     k.hp = Math.max(
       0,
-      k.hp - (ultimate ? (this.j.evolved ? 12 : 7) : this.j.sword ? 2 : 1),
+      k.hp - (ultimate ? (this.j.evolved ? 12 : 7)+(this.j.noxuFinal?7:0)+(this.j.fusion===0?4:0) : (this.j.sword ? 2 : 1)+(this.j.fusion===0?1:0)),
     );
     if (k.hp <= 0) {
-      if (k.knight && k.wave < 6) {
+      if ((k.knight && k.wave < 6)||(k.raid&&k.wave<2)) {
         k.wave++;
-        k.max = k.hp = 6 + 2 * k.wave;
-        k.title = "Caballero " + (k.wave + 1);
+        k.max = k.hp = k.raid?24+8*k.wave:6+2*k.wave;
+        k.title = k.raid?["Eco de Kronex","Eco de Glacior","Eco de Zarkhion"][k.wave]:"Caballero " + (k.wave + 1);
         k.guard = 0.5;
         k.wind = null;
         k.next = 0.68;
@@ -649,13 +677,13 @@ export class Journey {
   }
   damage() {
     const k = this.play;
-    if (k.shields > 0) {
+    if ((k.shields||0) > 0) {
       k.shields--;
       this.fx(1);
       this.msg("El escudo ha bloqueado el golpe.");
       return;
     }
-    this.p.hp = Math.max(0, this.p.hp - (k.knight ? 18 : 25));
+    this.p.hp = Math.max(0, this.p.hp - (this.j.armor ? 15 : k.knight ? 18 : 25));
     this.event("hurt");
     if (this.p.hp === 0 && k.rescue) {
       this.p.hp = 30;
@@ -672,6 +700,10 @@ export class Journey {
       k.death -= dt;
       if (k.death <= 0) this.complete();
       return;
+    }
+    if(id===6){
+      const phase=k.hp>k.max*.67?1:k.hp>k.max*.33?2:3;
+      if(phase!==k.phase){k.phase=phase;k.wind=null;k.guard=.72;k.next=.95;this.flare(k.x,k.z,0xdd82ff);this.msg(["","Zarkhion · Despertar","Zarkhion · Ruptura de realidades","Zarkhion · Último núcleo"][phase]);this.fx(2);}
     }
     k.guard = Math.max(0, k.guard - dt);
     k.hit = Math.max(0, k.hit - dt);
@@ -692,8 +724,9 @@ export class Journey {
     if (!k.wind && k.next <= 0) {
       const kind = k.knight
         ? ["spot", "beam", "wave"][k.wave % 3]
+        : k.raid ? ["spot","wave","cross"][k.wave]
         : id === 6
-          ? ["spot", "beam", "wave", "cross"][k.turn % 4]
+          ? (k.phase===1?["spot","beam"]:k.phase===2?["cross","wave"]:["spot","wave","beam","cross"])[k.turn % (k.phase===3?4:2)]
           : k.patterns[k.turn % 2];
       const duration = (kind === "wave" ? 1.49 : 1.58) - id * 0.047;
       k.wind = { x: p.x, z: p.z, kind, life: duration, duration };
@@ -714,7 +747,7 @@ export class Journey {
                 (w.kind === "cross" && Math.abs(p.z - w.z) < 1.66);
         this.flare(w.x, w.z, 0xff3654);
         k.wind = null;
-        k.next = k.hp > k.max * 0.52 ? 1.05 : 0.57;
+        k.next = id===6&&k.phase===3?.62:k.hp > k.max * 0.52 ? 1.05 : 0.57;
         if (hit) this.damage();
       }
     }
@@ -727,7 +760,7 @@ export class Journey {
       j.parking[this.vehicle] = [p.x, p.z];
       if (dist2(p, cargoStops[j.delivered % cargoStops.length]) < 3) {
         j.delivered++;
-        g.path = [];
+        if(!this.follow)g.path = [];
         p.money += 12;
         p.xp += 25;
         this.fx(5);
@@ -812,7 +845,7 @@ export class Journey {
         (this.id === 4 ? "Aire " : "") +
         Math.ceil(k.left) +
         " s" +
-        (tracks[this.id][k.i][2] ? " · ¡Salta!" : "")
+        (tracks[this.id][k.i][2] && this.q?.version!=="3.3" ? " · ¡Salta!" : "")
       );
     if (k.type === "lock")
       return codes[this.id]

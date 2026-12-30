@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Game, dist } from "./src/game.js";
-import { fresh, newHero } from "./src/data.js";
-import { worlds, isOpen, tracks, cargoStops, quests } from "./src/realms.js";
+import { fresh, newHero, newPlus } from "./src/data.js";
+import { worlds, isOpen, tracks, cargoStops, quests, endings, epilogue } from "./src/realms.js";
 import { town } from "./src/places.js";
 import { shop } from "./src/city.js";
 import { atlas } from "./src/atlas.js";
@@ -170,6 +170,10 @@ for (const fast of [false, true])
               assert.equal(g.prompt[0], "collect");
               g.use();
             }
+          } else if (q.kind === "fusion") {
+            approach(a);g.use();assert.equal(events.at(-1)[0],"fusion");r.chooseFusion(fast?0:1);
+          } else if (q.kind === "ending") {
+            approach(a);g.use();assert.equal(events.at(-1)[0],"homecoming");r.resolve(fast?2:1);
           } else if (q.kind === "ship") {
             approach(a);
             g.use();
@@ -203,7 +207,7 @@ for (const fast of [false, true])
                   g.shoot();
                   step();
                 }
-              if (q.kind === "knight" || q.kind === "boss") battle(a);
+              if (["knight","boss","raid"].includes(q.kind)) battle(a);
             }
           }
           assert.equal(
@@ -215,19 +219,17 @@ for (const fast of [false, true])
               " · " +
               JSON.stringify(events.at(-1)),
           );
-          assert.equal(r.j.cores, q.kind === "boss" ? id + 1 : id);
+          assert.equal(r.j.cores, quests[id].slice(0,j+1).some(q=>q.kind==="boss") ? id+1 : id);
         }
         assert.ok(!events.some((e) => e[0] === "defeat"));
         a = create(JSON.parse(JSON.stringify(p)), fast);
       }
-      assert.equal(versions.length, 38);
-      assert.equal(versions.at(-1), "4.9");
+      assert.equal(versions.length, 49);
+      assert.equal(versions.at(-1), "5.10");
       assert.equal(a.r.j.cores, 7);
       assert.equal(a.r.j.progress[0], 9);
       assert.equal(a.r.j.animals.length, 10);
-      a.r.resolve(0);
-      assert.equal(a.r.j.homecoming, false);
-      a.r.resolve(1);
+      assert.equal(a.r.j.homecoming,true);
       let xp = a.p.xp;
       a.r.resolve(1);
       assert.equal(a.p.xp, xp);
@@ -368,4 +370,32 @@ test("Metrópolis: recorrer desde casa los seis barrios nuevos y entrar a una ti
   g.use();assert.ok(!r.drive);
   approach(a,shops[4].pos);
   assert.equal(g.prompt?.[0],"store");g.use();assert.equal(p.area,"shop");
+});
+
+test("5.10 · Las tres decisiones producen desenlaces distintos y se guardan una sola vez",()=>{
+ for(let i=0;i<3;i++){
+   const a=create(),{p,r,g}=a;p.end=true;r.j.cores=6;r.resolve(i);assert.equal(r.j.homecoming,false);
+   r.j.cores=7;r.j.progress[6]=3;g.enter("rift6");r.resolve(i);
+   assert.equal(r.j.ending,i);assert.equal(r.j.choice,endings[i].name);
+   assert.equal(r.stage,quests[6].length);const xp=p.xp;
+   r.resolve((i+1)%3);assert.equal(p.xp,xp);
+   assert.equal(create(structuredClone(p)).r.j.ending,i);
+ }
+});
+test("5.10 · Epílogo realizable a pie y Nueva Partida+ conserva la partida original",()=>{
+ const a=create(),{g,r,p}=a;p.end=true;r.j.cores=7;r.j.progress=quests.map(q=>q.length);r.j.noxuFinal=true;r.j.armor=true;r.j.fusion=0;
+ r.resolve(1);g.enter("town");
+ for(const d of epilogue){
+   g.sniff();for(let i=0;i<18000&&g.prompt?.[0]!=="post";i++)a.step(0,-1);
+   assert.equal(g.prompt?.[0],"post",d.name+" "+p.x+","+p.z);g.use();
+ }
+ assert.equal(r.j.post,3);const saved=JSON.stringify(p);const next=newPlus(p);
+ assert.equal(JSON.stringify(p),saved);assert.equal(next.journey.cores,0);assert.equal(next.journey.cycle,1);assert.equal(next.journey.armor,true);
+ assert.equal(next.money,p.money);assert.equal(next.xp,p.xp);assert.equal(next.journey.homecoming,false);
+ assert.equal(isOpen(next,1),false);assert.equal(isOpen(next,0),true);
+});
+test("5.10 · Migración desde 4.9 y expediciones Eco conserva núcleos y no reinicia misiones",()=>{
+ const p=fresh(newHero());p.end=true;p.money=999;p.journey={edition:49,cores:6,progress:[9,10,10,4,5,2,1],animals:[0,1],records:{},homecoming:false};
+ let r=create(p).r;assert.equal(r.j.cores,6);assert.equal(r.j.progress[4],5);assert.equal(r.j.progress[5],4);assert.equal(r.j.progress[6],1);
+ r.j.progress[5]=6;const next=create(structuredClone(p)).r;assert.equal(next.j.progress[5],6);assert.equal(next.p.money,999);
 });

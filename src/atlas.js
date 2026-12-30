@@ -9,6 +9,8 @@ import {
 } from "./metropolis.js";
 import {
   worlds,
+  endings,
+  epilogue,
   realmId,
   isRealm,
   isOpen,
@@ -50,7 +52,9 @@ export function route(g) {
     ? q
       ? `<h3>${q.version} · ${q.label}</h3><p>${q.kind === "catch" ? "Rescata a las criaturas con los Nexorbs. La huella siempre busca la más cercana." : q.kind === "ride" ? challenges[id] : q.kind === "boss" ? "Libera a " + worlds[id].boss + " y recupera el minuto que falta." : q.action + ". Sigue el marcador dorado."}</p>`
       : "<h3>Dimensión restaurada</h3><p>Usa el atlas para continuar tu viaje.</p>"
-    : j.progress[0] >= 6 && j.progress[0] < 8
+    : j.homecoming
+      ? "<h3>Epílogo · 5.10</h3><p>"+(epilogue[j.post]?.name||"Las tres misiones posteriores están completas.")+"</p>"+b("epilogue","Ver finales y Nueva Partida+","star")
+      : j.progress[0] >= 6 && j.progress[0] < 8
       ? "<h3>1.8 · Laboratorio secreto</h3><p>Solovino ha detectado una señal en el distrito industrial, en el extremo noreste. Sigue sus huellas hasta la puerta. Invoca a Kronex para desbloquear Drakoria.</p>"
       : "<h3>El minuto perdido</h3><p>El portal del meteorito está junto a la torre. Los siete portales principales están en la plaza del noroeste. Solo se abren al derrotar al jefe anterior.</p>";
   return `${info}<div class="actions">${b("pawguide", "Seguir a Solovino", "paw", "btn gold")}${b("atlas", "Dimensiones", "compass")}</div>
@@ -99,6 +103,7 @@ export function localMap(g) {
  ${spots.map(([x, z, label], i) => `<g transform="translate(${x * scale} ${z * scale})"><circle r=".78" fill="#ffb548"/><text stroke="#1c2430" paint-order="stroke" fill="#fff4c9" font-size="${region ? 2.18 : 1.68}" y="-1.24" stroke-width=".6" text-anchor="middle" x="${region ? Math.max(-10, Math.min(10, (-x * scale) / 2)) : 0}">${label}</text></g>`).join("")}
  <path d="M0 -2.1L1.7 1.8 0 1.2 -1.7 1.8Z" fill="#f9fc58" stroke="#131c36" stroke-width=".4" transform="translate(${p.x * scale} ${p.z * scale}) rotate(${(-p.yaw * 180) / Math.PI})"/></svg>`;
   return `<div class="mapbox ${!shop&&!region?"metroMap":""}">${map}<div><h3>${shop ? "Tienda" : region ? (p.area === "lab" ? "Laboratorio secreto" : worlds[id].region) : "Lumaria · Tierra"}</h3><p class="detail">${shop ? "Ve al mostrador para comprar o a la puerta para salir." : region ? "Tu objetivo es " + r.target[2] + ". La flecha amarilla eres tú." : "510 × 510 m · 5,09× la ciudad anterior. Elige un destino y avanza siguiendo a Solovino."}</p><div class="stack">
+ ${!shop && !region && r.j.homecoming && r.j.post<epilogue.length ? b("postguide","Misión del epílogo","paw","btn gold") : ""}
  ${!shop && !region && !g.trial ? (r.drive ? b("delivery", "Siguiente entrega", "paw") : "")+'<h4>Barrios de Lumaria</h4>'+destinations.map((d,i)=>b("district:"+i,d.name,"compass","slim")).join("")+'<h4>Centro y misiones</h4>'+["Mercado", "Moto", "Carro", "Meteorito", "Casa", "Siete portales", "Cafetería", "Taller", "Botica", ...(r.j.progress[0] >= 6 ? ["Laboratorio secreto"] : [])].map((label,i)=>b("locate:"+i,label,"compass","slim")).join("")+'<h4>Nuevas tiendas</h4>'+shops.slice(4).map((s,i)=>b("locateshop:"+(i+4),s.name,"coin","slim")).join("") : ""}
  ${region ? b("pawguide", "Guíame", "paw") : ""}${b("atlas", "Dimensiones", "star", "btn gold")}</div></div></div>`;
 }
@@ -117,6 +122,7 @@ export function briefing(r) {
     ride:
       challenges[r.id] +
       " Muévete hacia delante. La cámara te orientará en cada giro.",
+    raid: "Defiende la forja contra tres ecos sucesivos: Kronex, Glacior y Zarkhion. Mantén RT o J, esquiva y descarga al llenar el medidor.",
     king: "En la orden que recibió Kronex hay una marca de siete puntas y una corona. ¿Qué prueba identifica al responsable?",
   };
   return `<p>${kind === "boss" && r.id === 0 ? "El sello activa a Kronex. Solo aparecerá cuando lo invoques. " + intro.fight : kind === "ride" && r.q.version === "3.3" ? "Pilota la nave por los aros orbitales. Avanza y gira con los controles de movimiento." : kind === "ride" && r.id === 4 ? "Pilota el submarino entre las burbujas. Cada burbuja recarga el oxígeno." : intro[kind] || intro.fight}</p>
@@ -138,6 +144,10 @@ export function equipment(p) {
       j.guild ? "Sello del gremio" : "",
       j.ship >= 0 ? "Nave " + ["Exploradora", "Aurora", "Solaris"][j.ship] : "",
       j.engine ? "Motor Nova" : "",
+      j.armor ? "Armadura mítica · daño reducido" : "",
+      j.fusion===0 ? "Fusión · Tormenta ígnea" : j.fusion===1 ? "Fusión · Marea cristalina" : "",
+      j.noxuFinal ? "Noxu celestial · descarga +7" : "",
+      j.cycle ? "Nueva Partida+ · Ciclo "+j.cycle : "",
       "Entregas en Lumaria · " + j.delivered,
     ]
       .filter(Boolean)
@@ -149,16 +159,14 @@ export function equipment(p) {
 }
 export function chapter({ q, id, xp, money, won }) {
   const next = worlds[id + 1];
-  let actions = won
-    ? b("resume", "Explorar") +
-      (next
-        ? b("visitportals", "Ir a los siete portales", "compass", "btn gold")
-        : b("homecoming", "Elegir la puerta", "home", "btn gold"))
-    : b("resume", "Explorar") +
-      b("pawguide", "Seguir la pista", "paw", "btn gold");
+  const storyContinues=["4.9","5.4","5.9"].includes(q.version);
+  const portalNext=["4.10","5.6"].includes(q.version);
+  let actions = (won&&!storyContinues&&next)||portalNext
+    ? b("resume","Explorar")+b("visitportals","Ir a los siete portales","compass","btn gold")
+    : b("resume","Explorar")+b("pawguide",q.version==="5.9"?"Elegir el destino":"Seguir la pista","paw","btn gold");
   return `<p>${q.story}</p><div class="row rewards">+${xp} XP ${money ? " · +" + money + " Elyx" : ""} ${won ? "<b>◆ " + (id + 1) + " / 7</b>" : ""}</div>
  ${won && next ? '<div class="discovery">' + landmark(id + 1) + '<span class="landTitle">' + next.name + "<small>Nueva dimensión desbloqueada</small></span></div>" : ""}
- ${q.version === "4.9" ? '<p class="muted">Historia 4.9 completada. Ignathor y Nullex siguen disponibles como expediciones Eco.</p>' : ""}
+ ${q.version === "4.9" ? '<p class="muted">Antes de partir, descubre el origen de Noxu.</p>' : ""}
  ${q.kind === "king" ? '<p class="muted">Vence a Vorthak para seguir la pista hacia Astralyon.</p>' : ""}
  <div class="actions">${actions}</div>`;
 }

@@ -1,4 +1,4 @@
-const VERSION = "guardianes-4.9.1-r01";
+const VERSION = "guardianes-5.10-r01";
 const ASSETS = [
   "./",
   "./index.html",
@@ -56,7 +56,7 @@ self.addEventListener("activate", (e) =>
   e.waitUntil(
     (async () => {
       for (let k of await caches.keys())
-        if (/^guardianes-[1-4]\./.test(k) && k !== VERSION)
+        if (/^guardianes-[1-5]\./.test(k) && k !== VERSION)
           await caches.delete(k);
       await self.clients.claim();
     })(),

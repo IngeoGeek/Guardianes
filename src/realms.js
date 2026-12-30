@@ -184,7 +184,7 @@ const mission = (version, kind, x, z, label, action, story) => ({
 });
 const boss = (id) =>
   mission(
-    ["1.9", "2.10", "3.10", "4.4", "4.9", "Eco", "Eco"][id],
+    ["1.9", "2.10", "3.10", "4.4", "4.9", "5.4", "5.9"][id],
     "boss",
     0,
     -5,
@@ -528,30 +528,33 @@ export const quests = [
       ],
     ),
     boss(4),
+    mission("4.10","origin",0,-12,"El origen de Noxu","Leer el cristal de memoria",
+      "Noxu nació de la primera chispa que separó las siete dimensiones. Fue enviado a la Tierra para proteger el minuto desaparecido. Su voz fue manipulada por Zarkhion. El quinto núcleo abre la forja de Ignathor: allí puedes recuperar su verdadero poder."),
   ],
   [
-    mission(
-      "Eco",
-      "ride",
-      0,
-      12,
-      "Las grietas de lava",
-      "Cruzar la caldera",
-      "La lava deja al descubierto un sello bajo los pies de Magmorth. Tiene siete puntas y una grieta.",
-    ),
+    mission("5.1","ride",0,13,"Ignathor · La caldera","Cruzar los aros de fuego",
+      "Flaryx te recibe bajo una lluvia de ceniza. Cruza la caldera entre las erupciones. Al otro lado, un herrero te espera con la receta de la armadura del Guardián."),
+    collect("5.2",0,0,"La armadura mítica","Recoger material",
+      "Forjaste la coraza de Ignathor. Reduce el daño de todos los ataques y rodea al brazalete de fuego dorado.",
+      [["Obsidiana solar",-12,4,"#e38b42"],["Metal del alba",10,8,"#f6c960"],["Cristal de llama",8,-10,"#ff7144"]]),
+    mission("5.3","fusion",-10,-8,"Fusión de aliados","Elegir combinación",
+      "Dos criaturas enlazan sus energías sin perder su identidad. Su poder acompaña a tu brazalete en el combate. Magmorth custodia el sexto núcleo."),
     boss(5),
+    collect("5.5",0,0,"Las dimensiones se funden","Estabilizar grieta",
+      "El cielo se fractura: aparecen hielo, océano y estrellas sobre Ignathor. Zarkhion está intentando convertir los siete mundos en una sola prisión. Has cerrado tres grietas, pero los ecos invasores siguen llegando.",
+      [["Grieta de hielo",-12,6,"#8ef5ff"],["Grieta del océano",11,5,"#4dffda"],["Grieta estelar",0,-13,"#b388ff"]]),
+    mission("5.6","raid",0,-4,"Invasión dimensional","Proteger la forja",
+      "Los tres ecos de Zarkhion se han disipado. El portal hacia Nullex ya responde al sexto núcleo. Solovino corre hacia la última puerta: él reconoce el olor del tiempo verdadero."),
   ],
   [
-    mission(
-      "Eco",
-      "lock",
-      0,
-      7,
-      "Las voces del vacío",
-      "Oír el último eco",
-      "La voz falsa suena idéntica a la tuya. Cuando Solovino ladra, el eco enmudece. Zarkhion aparece al fin.",
-    ),
+    mission("5.7","lock",0,7,"El sello de Nullex","Abrir el umbral",
+      "Las voces del vacío repiten tus dudas. Solovino ladra, y las tres runas recuperan sus colores. Noxu recuerda cómo separar la luz de la sombra."),
+    collect("5.8",0,0,"Noxu · Forma celestial","Recuperar esencia",
+      "Los tres recuerdos se reúnen. Noxu adopta su forma celestial; el cristal de su frente y sus anillos violetas iluminan el vacío. ¡Descarga dimensional reforzada!",
+      [["Lealtad",-12,2,"#91f8ff"],["Valor",11,6,"#ffbe75"],["Esperanza",0,-13,"#e3a0ff"]]),
     boss(6),
+    mission("5.10","ending",0,-14,"El destino de los siete mundos","Elegir el futuro",
+      "La decisión es tuya. Las siete dimensiones esperan a su Guardián."),
   ],
 ];
 export const fights = [
@@ -582,23 +585,32 @@ export function migrate(p) {
     homecoming: false,
   };
   const j = p.journey;
-  if (j.edition !== 49) {
-    for (let id of [2, 3, 4]) {
-      const previous = j.progress[id] || 0;
-      j.progress[id] =
-        j.cores > id
-          ? quests[id].length
-          : previous === 1
-            ? quests[id].length - 1
-            : 0;
+  j.progress=Array.from({length:7},(_,i)=>Math.max(0,Number(j.progress?.[i])||0));
+  j.cores=Math.max(0,Math.min(7,Number(j.cores)||0));
+  j.animals??=[];j.records??={};
+  if (![49,510].includes(j.edition)) {
+    for (let id of [2,3,4]) {
+      const prev=j.progress[id];
+      j.progress[id]=j.cores>id ? (id===4?5:quests[id].length) : prev===1 ? (id===4?4:quests[id].length-1):0;
     }
-    if (j.progress[0] >= 6 && j.progress[0] < 8 && p.area === "rift0") {
-      p.area = "town";
-      p.x = 0;
-      p.z = 13.4;
+    if(j.progress[0]>=6&&j.progress[0]<8&&p.area==="rift0"){
+      p.area="town";p.x=0;p.z=13.4;
     }
-    j.edition = 49;
   }
+  if(j.edition!==510){
+    // Old Echo expeditions never lose a recovered core. New missions are made
+    // available; players who already won can still reach the additional finale.
+    if(j.cores>=5)j.progress[4]=Math.max(5,j.progress[4]);
+    if(j.cores>=6){j.progress[5]=4;j.armor=true;j.fusion??=0}
+    else if(j.progress[5]>0)j.progress[5]=1;
+    if(j.cores>=7){
+      j.progress[6]=j.homecoming?4:3;j.noxuFinal=true;
+      if(j.homecoming)j.ending??=1;
+    } else if(j.progress[6]>0)j.progress[6]=1;
+    j.edition=510;
+  }
+  j.progress=j.progress.map((v,i)=>Math.min(v,quests[i].length));
+  j.post??=0;j.cycle??=0;
   j.collect ??= {};
   j.ship ??= -1;
   return j;
@@ -649,3 +661,15 @@ export function wild(i, t) {
     a.z + 0.58 * Math.cos(0.72 * t + i),
   ];
 }
+
+// Epilogue: revisit the actual city and deliver the restored core's energy.
+export const epilogue=[
+  {name:"La luz del reloj",pos:[0,-15.4],action:"Restaurar el reloj",story:"Los relojes de Lumaria vuelven a marchar al mismo ritmo."},
+  {name:"Jardines de la esperanza",pos:[-198,155],action:"Plantar la semilla",story:"Una flor de Cryonix crece en el parque. Los vecinos de todos los mundos podrán visitarla."},
+  {name:"La promesa de Solovino",pos:[-241,200],action:"Dejar el cristal",story:"El bosque conserva una luz para que cualquier viajero encuentre el camino de regreso."}
+];
+export const endings=[
+  {name:"Guardián del equilibrio",short:"Separar los mundos",story:"Los portales quedan bajo tu custodia. Cada dimensión conserva su propio cielo y sus propias historias. El reloj de Lumaria vuelve a avanzar y Solovino te espera en casa."},
+  {name:"El puente de los amigos",short:"Unir los corazones",story:"Construyes puentes de luz sin fusionar los mundos. Lysera, Noxu y los guardianes podrán visitar Lumaria libremente. Solovino trae su pelota al tapete: el hogar sigue siendo el hogar."},
+  {name:"Explorador del infinito",short:"Abrir caminos nuevos",story:"Los siete núcleos se convierten en una brújula para encontrar universos aún desconocidos. Regresas a Lumaria para preparar la siguiente expedición. ¡El cielo ya no es el límite!"}
+];

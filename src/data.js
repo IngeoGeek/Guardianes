@@ -219,9 +219,20 @@ export function fresh(avatar) {
     paw: false,
   };
 }
+export function newPlus(old){
+  const p=fresh({...old.avatar});
+  p.money=old.money;p.xp=old.xp;p.cards=[...old.cards];p.paw=!!old.paw;p.food=Math.max(2,old.food);
+  const j=old.journey;
+  p.journey={edition:510,cores:0,progress:[0,0,0,0,0,0,0],animals:[],records:{},
+    cycle:(j.cycle||0)+1,collect:{},homecoming:false,post:0,choice:"",
+    amber:!!j.amber,paint:!!j.paint,engine:!!j.engine,repair:!!j.repair,
+    armor:!!j.armor,evolved:!!j.evolved,sword:!!j.sword,
+    fusion:j.fusion,noxuFinal:!!j.noxuFinal,ship:-1};
+  return p;
+}
 export const controls = [
   ['Moverse', 'W A S D o flechas', 'Palanca izquierda', 'Palanca izquierda'],
-  ['Correr', 'Mayús', 'Llevar al borde', 'Llevar al borde'],
+  ['Correr', 'Mayús', 'Llevar al borde o pulsar L3', 'Llevar al borde'],
   ['Mirar', 'Arrastrar o Q / E', 'Palanca derecha', 'Arrastrar la pantalla'],
   ['Saltar', 'Espacio', 'A', 'Salto'],
   ['Interactuar', 'F o Intro', 'A cerca del objetivo', 'Botón dorado'],

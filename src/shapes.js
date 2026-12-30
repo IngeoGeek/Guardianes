@@ -4,6 +4,23 @@ export const tau = 2 * Math.PI,
 export function seed(k) {
   return () => (k = (Math.imul(1664525, k) + 1013904223) >>> 0) / 4294967296;
 }
+// Three-band illumination for the original stylized anime models.
+const toonRamp=new T.DataTexture(new Uint8Array([94,167,242]),3,1,T.RedFormat);
+toonRamp.minFilter=toonRamp.magFilter=T.NearestFilter;
+toonRamp.generateMipmaps=false;toonRamp.needsUpdate=true;toonRamp.userData.shared=true;
+const toon=opts=>new T.MeshToonMaterial({gradientMap:toonRamp,...opts});
+const edgeMaterial=new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:true,
+  uniforms:{width:{value:.014}},
+  vertexShader:'uniform float width;void main(){vec3 p=position+normal*width;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
+  fragmentShader:'void main(){gl_FragColor=vec4(.075,.045,.13,1.0);}'
+});
+edgeMaterial.userData.shared=true;
+export function inkOutline(root){
+  const list=[];root.traverse(m=>{if(m.isMesh&&m.material?.isMeshToonMaterial&&m.geometry?.attributes?.normal&&!m.userData.outlined)list.push(m)});
+  for(const m of list){const o=new T.Mesh(m.geometry,edgeMaterial);o.castShadow=o.receiveShadow=false;o.userData.outline=true;m.userData.outlined=true;m.add(o)}
+  return root;
+}
 const geometries = new Map(),
   mats = new Map();
 function shape(key, fn) {
@@ -20,7 +37,7 @@ export function mat(c) {
     let m =
       String(c)[0] === '!'
         ? new T.MeshBasicMaterial({ color: c.slice(1) })
-        : new T.MeshLambertMaterial({ color: c });
+        : toon({ color: c });
     m.userData.shared = true;
     mats.set(c, m);
   }
@@ -215,7 +232,7 @@ export function bake(root) {
     const m =
       key == 'unlit'
         ? new T.MeshBasicMaterial({ vertexColors: true })
-        : new T.MeshLambertMaterial({ vertexColors: true });
+        : toon({ vertexColors: true });
     mesh(root, g, m, 0, 0, 0);
   }
   return root;

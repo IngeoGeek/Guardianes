@@ -1,6 +1,7 @@
 import * as T from "../lib/three.module.min.js";
 import {
   node,
+  inkOutline,
   mesh,
   box,
   cyl,
@@ -569,8 +570,40 @@ export function land(parent, id, done, lab = false) {
     root.add(o);
     return o;
   };
-  const boss = add("boss", guardian(id)),
+  const boss = add("boss", inkOutline(guardian(id))),
     gate = add("gate", gateway(w.color));
+  const finalAura=node(root), auraRings=[];
+  for(let i=0;i<3;i++){let o=ring(finalAura,"!#e28fff",0,2,0,2.6+i*.46,.035);o.rotation.x=.5+i*.9;auraRings.push(o);}
+  glow(finalAura,0xca6fff,0,2.1,0,7,.43);finalAura.visible=false;
+  const raiders=id===5?[0,3,6].map((n,i)=>add("raider"+i,inkOutline(guardian(n)))):[];
+  if(id===4){
+    const memory=add("origin",stand());gem(memory,"!#c083ff",0,1.7,0,.62,.97);
+    ring(memory,"!#bdfcff",0,1.7,0,.83,.055);glow(memory,0xc77dff,0,1.7,0,4,.61);bake(memory);
+  }
+  if(id===5||id===6){
+    const landmark=node(root,0,0,-22.5);
+    for(let side of [-1,1]){
+      const col=id===5?"#60404e":"#4f377e";
+      box(landmark,col,side*9,4.5,0,4.2,9,4);
+      for(let n=0;n<4;n++)box(landmark,n%2?"#c78654":"#2a2548",side*9,2+n*2,0,4.5,.29,4.25);
+      gem(landmark,id===5?"!#ffb351":"!#b5a4ff",side*9,10,0,.92,1.65);
+      glow(landmark,id===5?0xff8346:0xa45cff,side*9,10,0,5,.59);
+      for(let n=0;n<4;n++){const x=side*(3.2+n*2.15);rod(landmark,id===5?"!#fdb648":"!#bc8bff",[x,2.8,0],[x+side*.7,6.8,-.1],.06)}
+    }
+    for(let i=0;i<7;i++){
+      const a=i*tau/7;const r=10.5;
+      ring(landmark,"!"+worlds[i].color,Math.sin(a)*r,11+Math.cos(a)*3,Math.cos(a)*4,1.45,.065).rotation.y=a;
+    }
+    bake(landmark);
+    if(id===5){
+      const forge=add("fusion",stand());cyl(forge,"#b85f39",0,1.0,0,1.14,1.16,.35,12);
+      for(let i=0;i<2;i++){gem(forge,i?"!#ffe447":"!#ff6e38",i?.52:-.52,1.74,0,.40,.72);glow(forge,i?0xffdb64:0xff8247,i?.52:-.52,1.74,0,2,.6)}
+      ring(forge,"!#ffeda5",0,1.65,0,1.04,.048).rotation.x=half;bake(forge);
+    }else{
+      const end=add("ending",stand());for(let i=0;i<7;i++){const a=i*tau/7;gem(end,"!"+worlds[i].color,1.08*sin(a),1.85,1.08*cos(a),.23,.43);}
+      gem(end,"!#f8d99e",0,2.05,0,.44,.95);glow(end,0xd9b4ff,0,2,0,5,.66);bake(end);
+    }
+  }
   const mob =
     id === 0
       ? animals.map((a) => {
@@ -862,7 +895,7 @@ export function land(parent, id, done, lab = false) {
       if (sky) {
         sky.position.copy(cam);
         sky.position.y += 3;
-        sky.visible = !!atlas.image;
+        sky.visible = !!atlas?.image;
       }
       spin.forEach((x, i) => {
         x.rotation.z = t * 0.19 + i * 0.2;
@@ -885,6 +918,7 @@ export function land(parent, id, done, lab = false) {
           a.position.set(item[1], 0, item[2]);
           const creature = ["3.4", "4.3", "4.8"].includes(q.version);
           animal.visible = creature;
+          module.rotation.y=t*.7;
           module.visible = !creature;
           animal.userData.animate(t + i);
           a.rotation.y = Math.atan2(p.x - a.position.x, p.z - a.position.z);
@@ -955,8 +989,8 @@ export function land(parent, id, done, lab = false) {
         );
         o.rotation.y = r.racing ? S.player.face : Math.PI;
         o.userData.animate(t, id === 1 ? 1 : S.player.speed);
-      } else if (type === "boss" || type === "knight") {
-        const o = props[type],
+      } else if (type === "boss" || type === "knight" || type==="raid") {
+        const o = type==="raid"?raiders[k?.wave||0]:props[type],
           x = k?.x ?? q.x,
           z = k?.z ?? q.z;
         o.visible = id !== 0 || !!k;
@@ -970,7 +1004,7 @@ export function land(parent, id, done, lab = false) {
         o.rotation.z = (k?.hit || 0) * 0.556;
         o.rotation.x = k?.death ? (1.18 - k.death) * 1.11 : 0;
         o.scale.setScalar(
-          (type === "knight" ? 1.16 : id === 1 ? 1.32 : 1.81) *
+          (type === "knight" ? 1.16 : type==="raid"?1.40:id === 1 ? 1.32 : id===6?1.81+(k?.phase||1)*.14:1.81) *
             (k?.death ? k.death / 1.18 : 1),
         );
         o.userData.animate(t, k?.wind?.life < 0.414 ? 1.22 : 0.128);
@@ -988,6 +1022,8 @@ export function land(parent, id, done, lab = false) {
         if (o === plinth || o === props.bracelet) o.rotation.y = t * 1.841;
         o.userData.animate?.(t, 0, false, 0);
       }
+      finalAura.visible=id===6&&!!r.boss&&r.boss.phase>=2;
+      if(finalAura.visible){finalAura.position.set(k.x,0,k.z);finalAura.rotation.y=t*.5;auraRings.forEach((a,i)=>a.rotation.z=t*(.35+i*.1));}
       if (id === 1 && !r.racing && type !== "dragon" && type !== "boss") {
         const d = props.dragon;
         d.visible = true;
