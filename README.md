@@ -1,6 +1,6 @@
 # Guardianes de las Dimensiones
 
-**El despertar de los siete núcleos · Versión 2.9**
+**El despertar de los siete núcleos · Versión 4.9**
 
 [**Jugar en el navegador**](https://ingeogeek.github.io/Guardianes/)
 
@@ -20,23 +20,31 @@ Las seis cartas dan poderes acumulativos en cuanto las consigues. El códice exp
 
 ## Del meteorito al minuto perdido
 
-En una partida de la versión 1.1, usa **Continuar → Pausa → Dimensiones → Tierra** cuando hayas visto el meteorito. El portal al pie de la torre también lleva al valle. Para saltar el prólogo sin borrar la partida anterior, elige **2.9 · Dimensiones → Empezar en el meteorito** en la portada. Se necesita una casilla libre.
+En una partida de la versión 1.1, usa **Continuar → Pausa → Dimensiones → Tierra** cuando hayas visto el meteorito. El portal al pie de la torre también lleva al valle. Para saltar el prólogo sin borrar la partida anterior, elige **4.9 · Dimensiones → Empezar en el meteorito** en la portada. Se necesita una casilla libre.
 
-En **Lumaria**, abre el mapa y marca **Tienda**, **Moto** o **Carro**. Avanza en la dirección de Solovino. Al llegar, usa el botón de acción para entrar o subirte. Puedes conducir libremente y repartir paquetes en las cuatro balizas de la avenida. Cada entrega da 12 Elyx y 25 XP. Baja en un espacio libre. La tienda vende pan de miel, pociones, pintura para los vehículos y un amuleto que bloquea un golpe por combate.
+En **Lumaria**, abre el mapa y marca **Tienda**, **Moto** o **Carro**. Avanza en la dirección de Solovino. Al llegar, usa el botón de acción para entrar o subirte. Puedes conducir libremente y repartir paquetes en las ocho balizas por la ciudad. Cada entrega da 12 Elyx y 25 XP. Baja en un espacio libre. Hay cuatro tiendas abiertas: Mercado Elyx, Cafetería Aurora, Taller Nova y Botica Estelar. Compra alimentos, pociones, amuletos, pintura y mejoras de motor.
 
 Juega a la pelota en casa para conseguir la séptima carta, **Solovino**. La Huella de oro puede salvarte una vez en cada batalla. En combate, mantén el rayo para disparar. Cada cinco aciertos, usa el botón de acción para lanzar la descarga. Las zonas rojas anuncian el próximo ataque. Puedes salir de una prueba desde Pausa y volver a intentarla.
 
 | Mundo | Misión | Jefe |
 | --- | --- | --- |
-| Tierra | Sigue las pistas de Lumaria, fabrica Nexorbs y rescata diez criaturas | Kronex |
+| Tierra | Sigue las pistas, fabrica Nexorbs, rescata diez criaturas e invoca a Kronex en el laboratorio secreto de Lumaria | Kronex |
 | Drakoria | Ayuda a Lysera, vuela con Flaryx y descubre la traición del rey | Vorthak |
-| Astralyon | Alinea el observatorio en baja gravedad | Omega-X |
-| Cryonix | Descifra los símbolos sobre el hielo | Glacior |
-| Aquarion | Recupera oxígeno en cada burbuja | Abyssor |
+| Astralyon | Elige una nave, recorre órbitas, rescata especies, construye una base y conoce a los Xelorianos | Omega-X |
+| Cryonix | Enciende los faros de la ciudad congelada y rescata criaturas de hielo | Glacior |
+| Aquarion | Pilota el submarino, encuentra a los coralinos y rescata criaturas legendarias | Abyssor |
 | Ignathor | Esquiva las erupciones de la caldera | Magmorth |
 | Nullex | Identifica el eco real y vuelve a casa | Zarkhion |
 
-La historia reúne los 19 pasos de 1.1 a 1.10 y de 2.1 a 2.9. Las expediciones llamadas **Ecos** incluyen a Vorthak y los cinco mundos siguientes con sus propios desafíos y jefes. En el atlas cada victoria abre un solo mundo. La última libera el séptimo núcleo y da paso al desenlace.
+La campaña principal llega a **4.9**, incluida la batalla de Abyssor. Ignathor y Nullex se conservan como expediciones Eco de la versión anterior, con sus jefes y desenlace. Todavía no se desarrollan individualmente las etapas 4.10–5.10 del tablero. Cada victoria desbloquea únicamente la siguiente dimensión.
+
+## Lumaria ampliada
+
+El mapa transitable pasó de 100,6 × 100,6 a 226 × 226 unidades: más de cinco veces la superficie original. Los nuevos barrios rodean el centro histórico. Hay semáforos sincronizados, cruces, peatones animados y conductores de carros y motos. Los modelos usan ilustraciones de fachadas dibujadas especialmente para el juego.
+
+Primero completa las pistas del meteorito. Después de rescatar las diez criaturas, vuelve por el portal al centro histórico y busca el **laboratorio abandonado al noreste**. El mapa y Solovino te guían cuando aparece la pista. Activa los tres sellos, invoca a Kronex y derrota al guardián. En la plaza de los siete portales al noroeste aparecerá activo el arco de Drakoria. Para entrar por primera vez en un mundo nuevo dirígete a su portal; los demás seguirán cerrados. Tras visitarlo puedes volver a través del atlas.
+
+Cada partida anterior conserva núcleos, monedas, cartas y recompensas. Las misiones nuevas se incorporan según tu avance.
 
 ## Controles
 

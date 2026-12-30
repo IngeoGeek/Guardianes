@@ -1,4 +1,4 @@
-import * as T from '../lib/three.module.min.js';
+import * as T from "../lib/three.module.min.js";
 import {
   node,
   box,
@@ -15,13 +15,13 @@ import {
   cos,
   tau,
   seed,
-} from './shapes.js';
-import { land } from './lands.js';
-import { shop } from './city.js';
-import { worlds, isRealm, realmId } from './realms.js';
-import { home, town } from './places.js';
-import { person, dog, echo } from './actors.js';
-import { coins, chests, hoops, shades, neighbors } from './data.js';
+} from "./shapes.js";
+import { land } from "./lands.js";
+import { shop } from "./city.js";
+import { worlds, isRealm, realmId } from "./realms.js";
+import { home, town } from "./places.js";
+import { person, dog, echo } from "./actors.js";
+import { coins, chests, hoops, shades, neighbors } from "./data.js";
 const clamp = T.MathUtils.clamp,
   v = new T.Vector3();
 export class View {
@@ -31,7 +31,7 @@ export class View {
     const r = (this.r = new T.WebGLRenderer({
       canvas: el,
       antialias: true,
-      powerPreference: 'high-performance',
+      powerPreference: "high-performance",
       alpha: false,
     }));
     r.shadowMap.type = T.PCFShadowMap;
@@ -59,14 +59,19 @@ export class View {
     const fill = new T.DirectionalLight(0x9ae3ff, 0.58);
     fill.position.set(2, 3, -8);
     this.scene.add(fill);
-    const map = new T.TextureLoader().load('art/cielo.webp', invalidate);
+    const map = new T.TextureLoader().load("art/cielo.webp", invalidate);
     map.wrapS = T.RepeatWrapping;
     map.repeat.x = 2;
     map.offset.x = 0.62;
     map.colorSpace = T.SRGBColorSpace;
     this.sky = new T.Mesh(
       new T.CylinderGeometry(87, 87, 98, 80, 1, true),
-      new T.MeshBasicMaterial({ map, side: T.BackSide, fog: false, depthWrite: false })
+      new T.MeshBasicMaterial({
+        map,
+        side: T.BackSide,
+        fog: false,
+        depthWrite: false,
+      }),
     );
     this.sky.scale.x = -1;
     this.sky.renderOrder = -3;
@@ -79,18 +84,31 @@ export class View {
     glow(this.noxu, 0xaf43ff, 0, 0.137, 0, 1.67, 0.57);
     this.world.add(this.noxu);
     this.dais = node(this.scene);
-    cyl(this.dais, '#283a6e', 0, -0.115, 0, 1.044, 1.119, 0.218, 48);
-    for (let r of [0.85, 1.045]) ring(this.dais, '!#ffcc63', 0, 0, 0, r, 0.021).rotation.x = Math.PI / 2;
+    cyl(this.dais, "#283a6e", 0, -0.115, 0, 1.044, 1.119, 0.218, 48);
+    for (let r of [0.85, 1.045])
+      ring(this.dais, "!#ffcc63", 0, 0, 0, r, 0.021).rotation.x = Math.PI / 2;
     for (let i = 0; i < 12; i++)
-      gem(this.dais, '!#8afcff', 0.95 * cos((i * tau) / 12), 0, 0.95 * sin((i * tau) / 12), 0.048, 0.025);
+      gem(
+        this.dais,
+        "!#8afcff",
+        0.95 * cos((i * tau) / 12),
+        0,
+        0.95 * sin((i * tau) / 12),
+        0.048,
+        0.025,
+      );
     bake(this.dais);
     this.light = node(this.scene);
     this.light.add(new T.PointLight(0xaacfff, 1.5, 4));
     const rnd = seed(301);
     this.pollen = new T.BufferGeometry();
     let points = [];
-    for (let i = 0; i < 420; i++) points.push(rnd() * 48 - 24, rnd() * 9, rnd() * 48 - 24);
-    this.pollen.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+    for (let i = 0; i < 420; i++)
+      points.push(rnd() * 48 - 24, rnd() * 9, rnd() * 48 - 24);
+    this.pollen.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(points, 3),
+    );
     this.motes = new T.Points(
       this.pollen,
       new T.PointsMaterial({
@@ -99,24 +117,24 @@ export class View {
         transparent: true,
         opacity: 0.77,
         depthWrite: false,
-      })
+      }),
     );
     this.world.add(this.motes);
     this.meteor = node(this.world);
-    egg(this.meteor, '!#fff4ad', 0, 0, 0, 1.16);
+    egg(this.meteor, "!#fff4ad", 0, 0, 0, 1.16);
     glow(this.meteor, 0xfd5839, 0, 0, 0, 14, 1);
     glow(this.meteor, 0xffeda6, 0, 0, 0, 6, 1);
     for (let i = 0; i < 21; i++) {
       let f = i / 21;
       egg(
         this.meteor,
-        i < 4 ? '!#ffdf69' : '!#ff6948',
+        i < 4 ? "!#ffdf69" : "!#ff6948",
         -i * 1.25,
         i * 0.66,
         -i * 0.07,
         1.85 - f * 0.896,
         1.151 - f * 0.959,
-        0.858 - f * 0.78
+        0.858 - f * 0.78,
       ).rotation.z = -0.47;
       glow(this.meteor, 0xff8e28, -i * 1.23, i * 0.66, 0, 6.1 - f * 5, 0.88);
     }
@@ -127,13 +145,18 @@ export class View {
   resize() {
     const w = innerWidth,
       h = innerHeight;
-    let low = this.opts.quality === 'low' || (this.opts.quality === 'auto' && this.slow);
+    let low =
+      this.opts.quality === "low" ||
+      (this.opts.quality === "auto" && this.slow);
     this.r.setPixelRatio(
       Math.min(
         devicePixelRatio,
-        Math.sqrt((low ? 650000 : this.opts.quality === 'high' ? 3200000 : 1670000) / (w * h)),
-        low ? 1 : 1.7
-      )
+        Math.sqrt(
+          (low ? 650000 : this.opts.quality === "high" ? 3200000 : 1670000) /
+            (w * h),
+        ),
+        low ? 1 : 1.7,
+      ),
     );
     this.r.setSize(w, h, false);
     this.r.shadowMap.enabled = !low;
@@ -147,15 +170,23 @@ export class View {
   }
   room(name) {
     for (const k of Object.keys(this.rooms))
-      if (k.startsWith('rift') && k !== name) {
+      if ((k.startsWith("rift") || k === "lab") && k !== name) {
         free(this.rooms[k].root);
         delete this.rooms[k];
       }
     if (!this.rooms[name]) {
-      let room = (this.rooms[name] = name.startsWith('rift')
-        ? land(this.world, +name.slice(4), this.invalidate)
-        : (name === 'shop' ? shop : name === 'home' ? home : town)(this.world));
-      if (name === 'town') {
+      let room = (this.rooms[name] =
+        name.startsWith("rift") || name === "lab"
+          ? land(
+              this.world,
+              name === "lab" ? 0 : +name.slice(4),
+              this.invalidate,
+              name === "lab",
+            )
+          : (name === "shop" ? shop : name === "home" ? home : town)(
+              this.world,
+            ));
+      if (name === "town") {
         this.npcs = neighbors.map((n, i) => {
           let m = person({ skin: [2, 1, 1][i] }, i);
           room.root.add(m);
@@ -163,46 +194,72 @@ export class View {
         });
         this.tokens = coins.map(([x, z]) => {
           let o = node(room.root, x, 0.71, z);
-          cyl(o, '#ffa700', 0, 0, 0, 0.212, 0.212, 0.073, 20).rotation.x = Math.PI / 2;
-          ring(o, '!#ffdf72', 0, 0, 0, 0.207, 0.027);
-          gem(o, '!#fff6aa', 0, 0, 0, 0.09, 0.145);
+          cyl(o, "#ffa700", 0, 0, 0, 0.212, 0.212, 0.073, 20).rotation.x =
+            Math.PI / 2;
+          ring(o, "!#ffdf72", 0, 0, 0, 0.207, 0.027);
+          gem(o, "!#fff6aa", 0, 0, 0, 0.09, 0.145);
           glow(o, 0xffc934, 0, 0, 0, 0.93, 0.6);
           bake(o);
           return o;
         });
         this.rings = hoops.map(([x, z, h], i) => {
           let a = node(room.root, x, 1.14 + h * 0.94, z);
-          ring(a, '!#fb9025', 0, 0, 0, 1.077, 0.096);
-          ring(a, '!#fff87e', 0, 0, 0, 1.069, 0.05);
-          ring(a, '!#ffefb4', 0, 0, 0, 1.244, 0.02);
+          ring(a, "!#fb9025", 0, 0, 0, 1.077, 0.096);
+          ring(a, "!#fff87e", 0, 0, 0, 1.069, 0.05);
+          ring(a, "!#ffefb4", 0, 0, 0, 1.244, 0.02);
           for (let j = 0; j < 8; j++)
-            gem(a, '!#fffa70', 1.24 * cos(j * 0.7854), 1.24 * sin(j * 0.7854), 0, 0.073, 0.12);
+            gem(
+              a,
+              "!#fffa70",
+              1.24 * cos(j * 0.7854),
+              1.24 * sin(j * 0.7854),
+              0,
+              0.073,
+              0.12,
+            );
           bake(a);
           return a;
         });
         this.enemies = shades.map(([x, z]) => {
           let a = node(room.root, x, 1, z);
-          egg(a, '#3b225e', 0, 0, 0, 0.546, 0.56, 0.487);
+          egg(a, "#3b225e", 0, 0, 0, 0.546, 0.56, 0.487);
           for (let j of [-1, 1]) {
-            rod(a, '#67369e', [j * 0.256, 0.262, 0], [j * 0.661, 0.805, 0], 0.219, 0.01);
-            egg(a, '!#ff85fe', j * 0.212, 0.041, 0.438, 0.1, 0.19, 0.046).rotation.z = j * -0.29;
+            rod(
+              a,
+              "#67369e",
+              [j * 0.256, 0.262, 0],
+              [j * 0.661, 0.805, 0],
+              0.219,
+              0.01,
+            );
+            egg(
+              a,
+              "!#ff85fe",
+              j * 0.212,
+              0.041,
+              0.438,
+              0.1,
+              0.19,
+              0.046,
+            ).rotation.z = j * -0.29;
           }
-          gem(a, '!#ff81fd', 0, 0.326, 0.417, 0.066, 0.114);
+          gem(a, "!#ff81fd", 0, 0.326, 0.417, 0.066, 0.114);
           for (let i = 0; i < 4; i++)
             rod(
               a,
-              '#57238c',
+              "#57238c",
               [(i - 1.5) * 0.168, -0.223, 0.13],
               [(i - 1.5) * 0.25, -0.806 + 0.151 * (i % 2), 0.13],
               0.183,
-              0.006
+              0.006,
             );
           glow(a, 0xd952ff, 0, 0, 0, 2.571, 0.55);
           bake(a);
           return a;
         });
         this.danger = node(room.root);
-        ring(this.danger, '!#ff2844', 0, 0.081, 0, 1.82, 0.073).rotation.x = Math.PI / 2;
+        ring(this.danger, "!#ff2844", 0, 0.081, 0, 1.82, 0.073).rotation.x =
+          Math.PI / 2;
         this.disc = cyl(
           this.danger,
           new T.MeshBasicMaterial({
@@ -217,19 +274,20 @@ export class View {
           1.8,
           1.8,
           0.008,
-          40
+          40,
         );
         this.danger.visible = false;
       }
     }
-    for (let [k, rm] of Object.entries(this.rooms)) rm.root.visible = k === name;
+    for (let [k, rm] of Object.entries(this.rooms))
+      rm.root.visible = k === name;
     this.area = name;
     this.space = this.rooms[name];
     return this.space.solid;
   }
   burst(x, y, z, color = 0xffc133, size = 1) {
     const b = node(this.world, x, y, z);
-    const c = '!#' + color.toString(16).padStart(6, '0');
+    const c = "!#" + color.toString(16).padStart(6, "0");
     for (let j = 0; j < 14; j++) {
       let t = j * 2.399;
       gem(
@@ -239,7 +297,7 @@ export class View {
         0.201 + (j % 5) * 0.174,
         sin(t) * (0.54 + 0.1 * (j % 3)),
         0.046,
-        0.128
+        0.128,
       );
     }
     ring(b, c, 0, 0.101, 0, 0.887, 0.027).rotation.x = Math.PI / 2;
@@ -250,12 +308,13 @@ export class View {
   ray(p, to) {
     const b = node(this.world);
     const a = [p.x, 1.092 + p.y, p.z];
-    rod(b, '!#3fdaff', a, to, 0.072, 0.116);
-    rod(b, '!#ffffff', a, to, 0.044, 0.075);
+    rod(b, "!#3fdaff", a, to, 0.072, 0.116);
+    rod(b, "!#ffffff", a, to, 0.044, 0.075);
     this.pulses.push({ b, at: performance.now(), shot: true });
     this.burst(...to, 0x64eaff, 1.64);
   }
   portrait(a, t) {
+    if (this.hero) this.hero.visible = true;
     if (this.preview !== JSON.stringify(a)) {
       this.avatar(a);
       this.preview = JSON.stringify(a);
@@ -279,7 +338,7 @@ export class View {
       innerWidth * (innerWidth / innerHeight < 0.9 ? 0 : 0.206),
       innerHeight * (innerWidth / innerHeight < 0.9 ? 0.246 : 0),
       innerWidth,
-      innerHeight
+      innerHeight,
     );
     if (cam.aspect < 0.9) {
       cam.position.z = 7.46;
@@ -292,30 +351,57 @@ export class View {
   }
   draw(S, t) {
     let { p, player, trail, trial, cinema } = S,
-      home = p.area === 'home' || p.area === 'shop',
+      home = p.area === "home" || p.area === "shop",
       realm = isRealm(p),
       id = realmId(p),
-      ride = S.road?.drive || (S.road?.racing && id < 2),
+      ride =
+        S.road?.drive ||
+        (S.road?.racing &&
+          (id < 2 || id === 4 || (id === 2 && S.road.q?.version === "3.3"))),
       fly = realm && id === 1 && S.road.racing,
       boss = S.road?.boss,
       hero = this.hero,
       cam = this.cam;
     this.world.visible = true;
     this.dais.visible = false;
-    this.sky.visible = !home && !id && !!this.sky.material.map.image;
+    this.sky.visible =
+      !home && !id && p.area !== "lab" && !!this.sky.material.map.image;
     this.motes.visible = !home;
     this.meteor.visible = cinema > 0;
     hero.position.set(
       p.x,
-      player.y + (ride ? (fly ? 1.434 + 0.09 * sin(t * 5) : S.road.vehicle === 1 ? 0.508 : 0.319) : 0),
-      p.z
+      player.y +
+        (ride
+          ? fly
+            ? 1.434 + 0.09 * sin(t * 5)
+            : S.road.vehicle === 1
+              ? 0.508
+              : 0.319
+          : 0),
+      p.z,
     );
+    hero.scale.setScalar(S.road?.drive && S.road.vehicle === 1 ? 0.72 : 1);
+    if (S.road?.drive && S.road.vehicle === 1) {
+      hero.position.x -= 0.38 * cos(player.face);
+      hero.position.z += 0.38 * sin(player.face);
+      hero.position.y = player.y + 0.43;
+    }
     hero.rotation.y = player.face;
-    hero.userData.animate(t, player.speed, player.y > 0.03, player.attack, ride);
+    hero.userData.animate(
+      t,
+      player.speed,
+      player.y > 0.03,
+      player.attack,
+      ride,
+    );
     this.guide.position.set(trail.x, 0, trail.z);
     if (ride) {
       const a = player.face;
-      this.guide.position.set(p.x - 0.566 * sin(a), player.y + (fly ? 2 : 0.91), p.z - 0.566 * cos(a));
+      this.guide.position.set(
+        p.x - 0.566 * sin(a),
+        player.y + (fly ? 2 : 0.91),
+        p.z - 0.566 * cos(a),
+      );
     }
 
     this.guide.rotation.y = ride ? player.face : trail.face;
@@ -350,16 +436,19 @@ export class View {
         [p.x, dx],
         [p.z, dz],
       ])
-        if (Math.abs(v) > 0.001) dist = Math.max(2.2, Math.min(dist, (Math.sign(v) * edge - x) / v));
+        if (Math.abs(v) > 0.001)
+          dist = Math.max(2.2, Math.min(dist, (Math.sign(v) * edge - x) / v));
     }
-    this.noxu.visible = !home && !cinema && !ride && !boss && p.cards.includes(0);
+    this.noxu.visible =
+      !home && !cinema && !ride && !boss && p.cards.includes(0);
     if (this.noxu.visible) {
       this.noxu.position.set(
         p.x - dz * 1.13 + 0.25 * dx,
         1.244 + 0.105 * sin(t * 3),
-        p.z + dx * 1.13 + 0.25 * dz
+        p.z + dx * 1.13 + 0.25 * dz,
       );
-      this.noxu.rotation.y = angle + (player.speed > 0.05 ? Math.PI - 0.36 : 0.39);
+      this.noxu.rotation.y =
+        angle + (player.speed > 0.05 ? Math.PI - 0.36 : 0.39);
       this.noxu.userData.animate(t);
     }
     if (!home)
@@ -367,7 +456,10 @@ export class View {
         b.obj.visible = true;
         if (cinema) continue;
         for (let i = 1.12; i <= dist + 0.256; i += 0.24) {
-          if (Math.abs(p.x + dx * i - b.x) < b.w && Math.abs(p.z + dz * i - b.z) < b.d) {
+          if (
+            Math.abs(p.x + dx * i - b.x) < b.w &&
+            Math.abs(p.z + dz * i - b.z) < b.d
+          ) {
             b.obj.visible = false;
             break;
           }
@@ -375,13 +467,18 @@ export class View {
       }
 
     let h =
-      (boss ? 5.6 : ride ? (fly ? 5.67 : 4.3) : home ? 4.123 : 2.969) + player.pitch * dist + player.y * 0.42;
-    if (realm && dist < 5.4) h = Math.max(2.94, h * (0.54 + (0.46 * dist) / 5.4));
+      (boss ? 5.6 : ride ? (fly ? 5.67 : 4.3) : home ? 4.123 : 2.969) +
+      player.pitch * dist +
+      player.y * 0.42;
+    if (realm && dist < 5.4)
+      h = Math.max(2.94, h * (0.54 + (0.46 * dist) / 5.4));
     cam.position.set(p.x + dx * dist, h, p.z + dz * dist);
     cam.lookAt(
       p.x - dx * (home ? 1.323 : 1.114),
-      (fly ? 2.8 : boss ? 1.727 : ride ? 1.55 : home ? 1.057 : 1.322) + player.y * 0.45 + (aim ? 0.36 : 0),
-      p.z - dz * (home ? 1.323 : 1.114)
+      (fly ? 2.8 : boss ? 1.727 : ride ? 1.55 : home ? 1.057 : 1.322) +
+        player.y * 0.45 +
+        (aim ? 0.36 : 0),
+      p.z - dz * (home ? 1.323 : 1.114),
     );
     if (cinema > 0) {
       cam.position.set(0, 4.6 + Math.min(3.6, cinema * 0.58), 9.6);
@@ -393,16 +490,39 @@ export class View {
       this.meteor.position.set((-37 + 60 * k) * c, 40 - 30 * k, -53);
       this.meteor.visible = k > 0 && k < 1;
     }
+    if (!realm) hero.visible = true;
     const phi = (p.time * tau) / 245,
-      daylight = home ? 1 : cinema > 0 ? 0.145 : 0.16 + 0.84 * clamp(0.73 + cos(phi) * 0.86, 0, 1);
+      daylight = home
+        ? 1
+        : cinema > 0
+          ? 0.145
+          : 0.16 + 0.84 * clamp(0.73 + cos(phi) * 0.86, 0, 1);
     this.sky.position.copy(cam.position);
     this.sky.position.y += 24;
-    this.sky.material.color.setRGB(daylight ** 1.6, daylight ** 1.64, daylight ** 1.1);
+    this.sky.material.color.setRGB(
+      daylight ** 1.6,
+      daylight ** 1.64,
+      daylight ** 1.1,
+    );
     this.hemi.color.set(home ? 0xfff2e5 : 0xc4d7ff);
     this.hemi.intensity = home ? 2.051 : 1.193 + daylight * 0.649;
     this.sun.intensity = home ? 1.665 : daylight * 2.246;
     this.sun.position.set(home ? -4 : -19, home ? 8 : 23, home ? -5 : 10);
-    this.scene.fog.color.setRGB(0.14 + 0.369 * daylight, 0.158 + 0.54 * daylight, 0.304 + 0.63 * daylight);
+    this.sun.target.position.set(
+      p.area === "town" ? p.x : 0,
+      0,
+      p.area === "town" ? p.z : 0,
+    );
+    if (p.area === "town") {
+      this.sun.position.x += p.x;
+      this.sun.position.z += p.z;
+    }
+    this.scene.fog.density = p.area === "town" ? 0.009 : 0.014;
+    this.scene.fog.color.setRGB(
+      0.14 + 0.369 * daylight,
+      0.158 + 0.54 * daylight,
+      0.304 + 0.63 * daylight,
+    );
     if (cinema > 5.34 && cinema < 5.98 && this.opts.motion)
       this.hemi.intensity += 6 * (1 - (cinema - 5.34) / 0.64);
     if (realm) {
@@ -411,6 +531,14 @@ export class View {
       this.sun.intensity = id === 6 ? 1.54 : 2.07;
       this.hemi.intensity = 1.91;
       this.sky.material.color.set(0xffffff);
+      if (p.area === "lab") {
+        this.scene.background.set(0x162232);
+        this.scene.fog.color.set(0x34445a);
+        this.hemi.intensity = 1.3;
+        this.sun.intensity = 1.2;
+      }
+      if (ride && (id === 2 || id === 4)) hero.visible = false;
+      else hero.visible = true;
       this.motes.material.color.set(worlds[id].color);
       this.motes.position.y = ((t * 0.65) % 4) - 2;
       if (this.opts.motion && S.road.arrive > 0) {
@@ -420,13 +548,17 @@ export class View {
     } else this.motes.material.color.set(0xfffec8);
     this.space.update(t, cam.position, S);
     cam.updateMatrixWorld();
-    if (p.area === 'home' && S.ball) {
+    if (p.area === "home" && S.ball) {
       const b = this.space.ball;
       b.position.copy(S.ball);
       b.rotation.z = -S.ball.x * 2.1;
     }
-    if (p.area === 'town') {
-      this.motes.position.set(sin(t * 0.23) * 1.197, 0.943 * sin(t * 0.623), cos(t * 0.118));
+    if (p.area === "town") {
+      this.motes.position.set(
+        sin(t * 0.23) * 1.197,
+        0.943 * sin(t * 0.623),
+        cos(t * 0.118),
+      );
       this.npcs.forEach((m, i) => {
         const q = S.nearby[i];
         m.position.set(q.x, 0, q.z);
@@ -438,7 +570,9 @@ export class View {
         m.rotation.y = t * 2.397 + i;
         m.position.y = 0.653 + 0.122 * sin(3 * t + i);
       });
-      this.space.treasure.forEach((o, i) => (o.visible = !p.chests.includes(i)));
+      this.space.treasure.forEach(
+        (o, i) => (o.visible = !p.chests.includes(i)),
+      );
       this.rings.forEach((o, i) => {
         o.visible = trial?.id === 1 && i === trial.step;
         if (o.visible) o.lookAt(p.x, o.position.y, p.z);
@@ -477,7 +611,8 @@ export class View {
     return {
       x: (v.x * 0.5 + 0.5) * innerWidth,
       y: (0.5 - v.y * 0.5) * innerHeight,
-      visible: v.z < 1 && v.z > -1 && Math.abs(v.x) < 0.965 && Math.abs(v.y) < 0.955,
+      visible:
+        v.z < 1 && v.z > -1 && Math.abs(v.x) < 0.965 && Math.abs(v.y) < 0.955,
     };
   }
 }

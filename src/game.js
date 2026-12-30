@@ -1,14 +1,22 @@
-import { neighbors, coins, chests, shades, hoops, exit, gate } from './data.js';
-import { Journey, streetPath } from './journey.js';
+import { neighbors, coins, chests, shades, hoops, exit, gate } from "./data.js";
+import { cityLimit } from "./metropolis.js";
+import { Journey, streetPath } from "./journey.js";
 export const dist = (p, x, z) => Math.hypot(x - p.x, z - p.z);
 export const clamp = (a, min, max) => Math.max(min, Math.min(max, a));
-export const turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, t);
+export const turn = (a, b, t) =>
+  a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, t);
 export const next = (p) => neighbors.findIndex((n, i) => !p.done.includes(i));
 function step(p, dx, dz, solid, home, pad = 0.291) {
-  for (let k of ['x', 'z']) {
-    let limit = home ? (k === 'x' ? 7.087 : 5.354) : p.area === 'town' ? 50.3 : 19.2;
+  for (let k of ["x", "z"]) {
+    let limit = home
+      ? k === "x"
+        ? 7.087
+        : 5.354
+      : p.area === "town"
+        ? cityLimit
+        : 19.2;
     let old = p[k];
-    p[k] = clamp(p[k] + (k === 'x' ? dx : dz), -limit, limit);
+    p[k] = clamp(p[k] + (k === "x" ? dx : dz), -limit, limit);
     for (let b of solid) {
       if (Math.abs(p.x - b.x) < b.w + pad && Math.abs(p.z - b.z) < b.d + pad) {
         p[k] = old;
@@ -26,7 +34,12 @@ export class Game {
     this.trial = null;
     this.player = { speed: 0, pitch: 0, face: Math.PI, y: 0, vy: 0, attack: 0 };
     this.trail = { x: p.x + 1, z: p.z - 0.53, face: Math.PI, speed: 0 };
-    this.nearby = neighbors.map((n) => ({ x: n.x, z: n.z, face: Math.PI, speed: 0 }));
+    this.nearby = neighbors.map((n) => ({
+      x: n.x,
+      z: n.z,
+      face: Math.PI,
+      speed: 0,
+    }));
     this.track = next(p);
     this.timer = 0;
     this.guide = 0;
@@ -37,7 +50,7 @@ export class Game {
   enter(area, relocate = true) {
     this.path = [];
     const p = this.p,
-      h = area === 'home';
+      h = area === "home";
     this.road.reset();
     p.area = area;
     this.solid = this.view.room(area);
@@ -51,52 +64,63 @@ export class Game {
     this.player.y = 0;
     this.player.vy = 0;
     this.player.pitch = 0;
-    Object.assign(this.trail, { x: p.x + 0.988, z: p.z + (h ? 0.56 : -0.56), speed: 0 });
+    Object.assign(this.trail, {
+      x: p.x + 0.988,
+      z: p.z + (h ? 0.56 : -0.56),
+      speed: 0,
+    });
     this.guide = 0;
     this.aim = false;
     this.fetchTime = 0;
     this.ball = { x: -3.36, y: 0.27, z: -2.62 };
-    if (relocate) this.emit('entered');
+    if (relocate) this.emit("entered");
   }
   get target() {
     const { p, trial: q } = this;
-    if (q?.id === 1) return [...hoops[q.step].slice(0, 2), 'Aro ' + (q.step + 1)];
+    if (q?.id === 1)
+      return [...hoops[q.step].slice(0, 2), "Aro " + (q.step + 1)];
     if (q?.id === 2) {
       let en = this.enemy();
-      return en ? [...en, 'Sombra'] : null;
+      return en ? [...en, "Sombra"] : null;
     }
-    if (p.area === 'home') return [...exit, 'Salir a Lumaria'];
+    if (p.area === "home") return [...exit, "Salir a Lumaria"];
     if (!q && this.road.target) return this.road.target;
     if (this.track >= 0) {
       const n = this.nearby[this.track];
       return [n.x, n.z, neighbors[this.track].name];
     }
     const i = chests.findIndex((_, j) => !p.chests.includes(j));
-    if (i !== -1) return [...chests[i], 'Cofre'];
-    if (!p.cards.includes(4)) return [0, 0, 'Fuente'];
+    if (i !== -1) return [...chests[i], "Cofre"];
+    if (!p.cards.includes(4)) return [0, 0, "Fuente"];
     let coin = coins.find((_, j) => !p.coins.includes(j));
-    if (coin) return [...coin, 'Elyx'];
-    return [...gate, 'Volver a casa'];
+    if (coin) return [...coin, "Elyx"];
+    return [...gate, "Volver a casa"];
   }
   get prompt() {
     if (this.trial || this.cinema) return null;
     const { p } = this;
-    if (p.area === 'home') {
-      if (dist(p, ...exit) < 2.057) return ['door', 'Salir a Lumaria'];
-      if (!this.fetchTime && dist(p, -3.36, -2.62) < 2.21) return ['ball', 'Lanzar la pelota'];
-      if (dist(p, 4.42, -4.77) < 2.448 && !p.pantry) return ['food', 'Recoger dos panes'];
-      if (dist(p, -5.14, 2.58) < 2.13 && p.hp < 100) return ['rest', 'Descansar'];
+    if (p.area === "home") {
+      if (dist(p, ...exit) < 2.057) return ["door", "Salir a Lumaria"];
+      if (!this.fetchTime && dist(p, -3.36, -2.62) < 2.21)
+        return ["ball", "Lanzar la pelota"];
+      if (dist(p, 4.42, -4.77) < 2.448 && !p.pantry)
+        return ["food", "Recoger dos panes"];
+      if (dist(p, -5.14, 2.58) < 2.13 && p.hp < 100)
+        return ["rest", "Descansar"];
       return null;
     }
     const road = this.road.prompt;
-    if (road || p.area !== 'town') return road;
+    if (road || p.area !== "town") return road;
     for (let [i, n] of this.nearby.entries())
-      if (dist(p, n.x, n.z) < 2.53) return ['npc', 'Hablar con ' + neighbors[i].name, i];
+      if (dist(p, n.x, n.z) < 2.53)
+        return ["npc", "Hablar con " + neighbors[i].name, i];
     for (let [i, c] of chests.entries())
-      if (!p.chests.includes(i) && dist(p, ...c) < 2.03) return ['chest', 'Abrir cofre', i];
-    if (dist(p, 0, 0) < 3.491 && !p.cards.includes(4)) return ['water', 'Mirar la fuente'];
-    if (dist(p, ...gate) < 2.08) return ['door', 'Entrar en casa'];
-    if (dist(p, -14.4, 2.3) < 3.21) return ['market', 'Pan · 5 Elyx'];
+      if (!p.chests.includes(i) && dist(p, ...c) < 2.03)
+        return ["chest", "Abrir cofre", i];
+    if (dist(p, 0, 0) < 3.491 && !p.cards.includes(4))
+      return ["water", "Mirar la fuente"];
+    if (dist(p, ...gate) < 2.08) return ["door", "Entrar en casa"];
+    if (dist(p, -14.4, 2.3) < 3.21) return ["market", "Pan · 5 Elyx"];
     return null;
   }
   use(jump = false) {
@@ -109,45 +133,45 @@ export class Game {
     this.path = [];
     if (this.road.use(h)) return;
     const [act, , i] = h;
-    if (act === 'ball') {
+    if (act === "ball") {
       this.fetchTime = 0.001;
-      this.emit('fx', 3);
+      this.emit("fx", 3);
       this.guide = 0;
       return;
     }
-    if (act === 'door') {
-      this.enter(p.area === 'home' ? 'town' : 'home');
+    if (act === "door") {
+      this.enter(p.area === "home" ? "town" : "home");
       return;
     }
-    if (act === 'npc') {
-      this.emit('talk', i);
+    if (act === "npc") {
+      this.emit("talk", i);
       return;
     }
     let msg;
-    if (act === 'rest') {
+    if (act === "rest") {
       p.hp = 100;
-      msg = 'Descansaste. Salud completa.';
+      msg = "Descansaste. Salud completa.";
     }
-    if (act === 'market') {
+    if (act === "market") {
       if (p.money < 5) {
-        this.emit('msg', 'Necesitas 5 Elyx');
+        this.emit("msg", "Necesitas 5 Elyx");
         return;
       }
       p.money -= 5;
       p.food++;
-      msg = 'Compraste un pan';
+      msg = "Compraste un pan";
     }
-    if (act === 'food') {
+    if (act === "food") {
       p.pantry = true;
       p.food += 2;
-      msg = 'Dos panes en tu mochila';
+      msg = "Dos panes en tu mochila";
     }
-    if (act === 'water') {
+    if (act === "water") {
       p.money += 10;
       this.card(4);
       return;
     }
-    if (act === 'chest') {
+    if (act === "chest") {
       p.chests.push(i);
       p.food++;
       p.xp += 60;
@@ -156,12 +180,12 @@ export class Game {
         this.card(2);
         return;
       }
-      msg = 'Cofre · 20 Elyx, 60 XP y un pan';
+      msg = "Cofre · 20 Elyx, 60 XP y un pan";
     }
     this.view.burst(p.x, 0.21, p.z);
-    this.emit('fx', 5);
-    this.emit('msg', msg);
-    this.emit('save');
+    this.emit("fx", 5);
+    this.emit("msg", msg);
+    this.emit("save");
   }
   card(i) {
     const p = this.p;
@@ -169,22 +193,25 @@ export class Game {
     p.cards.push(i);
     p.xp += 75;
     this.view.burst(p.x, 0.2, p.z, 0xeab7ff);
-    this.emit('fx', 5);
-    this.emit('save');
-    this.emit('card', i);
+    this.emit("fx", 5);
+    this.emit("save");
+    this.emit("card", i);
   }
   food() {
     let p = this.p;
     if (p.hp === 100 || !p.food) {
-      this.emit('msg', !p.food ? 'Busca pan en el mercado.' : 'Ya tienes la salud completa.');
+      this.emit(
+        "msg",
+        !p.food ? "Busca pan en el mercado." : "Ya tienes la salud completa.",
+      );
       return;
     }
     const life = Math.min(100 - p.hp, p.cards.includes(4) ? 60 : 40);
     p.food--;
     p.hp += life;
-    this.emit('msg', 'Has comido pan · +' + life + ' de salud');
-    this.emit('fx', 1);
-    this.emit('save');
+    this.emit("msg", "Has comido pan · +" + life + " de salud");
+    this.emit("fx", 1);
+    this.emit("save");
   }
   jump() {
     if (this.player.y > 0.01 || this.player.vy > 0) {
@@ -193,7 +220,7 @@ export class Game {
     }
     this.road.jumpCount++;
     this.player.vy = 7.364;
-    this.emit('fx', 2);
+    this.emit("fx", 2);
   }
   // Solovino retrieves the ball and takes it back to his rug.
   fetch(dt) {
@@ -224,26 +251,34 @@ export class Game {
     d.speed = u > 3.34 ? 0 : 1;
     if (u > 4.12) {
       this.fetchTime = 0;
-      this.emit('fx', 3);
+      this.emit("fx", 3);
       if (!this.p.paw) {
         this.p.paw = true;
         this.p.xp += 80;
         this.view.burst(-3.36, 0.34, -2.62);
-        this.emit('save');
-        this.emit('msg', '¡Carta de Solovino! Huella de oro · +80 XP');
-      } else this.emit('msg', '¡Otra vez al tapete!');
+        this.emit("save");
+        this.emit("msg", "¡Carta de Solovino! Huella de oro · +80 XP");
+      } else this.emit("msg", "¡Otra vez al tapete!");
     }
   }
   enemy() {
     let t = this.trial;
     if (t?.id !== 2) return null;
-    return shades.filter((_, i) => t.hp[i] > 0).sort((a, b) => dist(this.p, ...a) - dist(this.p, ...b))[0];
+    return shades
+      .filter((_, i) => t.hp[i] > 0)
+      .sort((a, b) => dist(this.p, ...a) - dist(this.p, ...b))[0];
   }
   shoot() {
     const { p, player } = this;
-    if (player.attack > 0 || p.area === 'home' || p.area === 'shop' || this.road.drive) return;
+    if (
+      player.attack > 0 ||
+      p.area === "home" ||
+      p.area === "shop" ||
+      this.road.drive
+    )
+      return;
     player.attack = p.cards.includes(5) ? 0.22 : 0.33;
-    this.emit('fx', 4);
+    this.emit("fx", 4);
     if (this.road.shot) {
       this.road.strike();
       return;
@@ -262,24 +297,27 @@ export class Game {
         1 + player.y,
         p.z - Math.cos(p.yaw) * 4.7,
       ]);
-      if (where) this.emit('msg', 'Acércate al círculo de sombras');
+      if (where) this.emit("msg", "Acércate al círculo de sombras");
     }
   }
   sniff() {
     this.guide = 9;
     if (this.trial) this.trial.steer = 0;
-    this.emit('fx', 3);
+    this.emit("fx", 3);
     const goal = this.target,
       name = goal[2];
-    this.path = this.p.area === 'town' && !this.trial ? streetPath(this.p, goal, this.solid) : [];
+    this.path =
+      this.p.area === "town" && !this.trial
+        ? streetPath(this.p, goal, this.solid)
+        : [];
     if (this.path.length) {
-      this.guide = 22;
+      this.guide = 85;
       this.road.manual = 0;
     }
     const [x, z] = this.path[0] || goal;
     this.p.yaw = Math.atan2(this.p.x - x, this.p.z - z);
     this.player.pitch = 0;
-    this.emit('msg', `Solovino sigue la pista · ${name}`);
+    this.emit("msg", `Solovino sigue la pista · ${name}`);
   }
   begin(id) {
     this.trial = {
@@ -294,12 +332,17 @@ export class Game {
     this.guide = 0;
     this.player.pitch = 0;
     this.player.y = this.player.vy = 0;
-    if (id === 1) Object.assign(this.p, { x: -10.42, z: 0.04, yaw: Math.atan2(-3.62, -1.16) });
+    if (id === 1)
+      Object.assign(this.p, {
+        x: -10.42,
+        z: 0.04,
+        yaw: Math.atan2(-3.62, -1.16),
+      });
     if (id === 2) Object.assign(this.p, { x: 11.5, z: 1.57, yaw: 0 });
     this.player.face = this.p.yaw + Math.PI;
     this.trail.x = this.p.x + 0.51;
     this.trail.z = this.p.z - 0.5;
-    this.emit('begin', id);
+    this.emit("begin", id);
   }
   finish(i) {
     const p = this.p;
@@ -321,17 +364,17 @@ export class Game {
     this.track = next(p);
     this.trial = null;
     this.aim = false;
-    this.emit('save');
-    this.emit('fx', 5);
+    this.emit("save");
+    this.emit("fx", 5);
     this.view.burst(p.x, 0.34, p.z, 0xffde64, 1.89);
-    this.emit('win', { i, record, first });
+    this.emit("win", { i, record, first });
   }
   lose() {
     const n = this.trial.id;
     this.trial = null;
     this.p.hp = 100;
     this.aim = false;
-    this.emit('fail', n);
+    this.emit("fail", n);
   }
   skipFilm() {
     if (this.p.end) return;
@@ -339,15 +382,15 @@ export class Game {
     this.p.end = true;
     this.p.xp += 145;
     if (!this.p.cards.includes(0)) this.p.cards.push(0);
-    this.emit('save');
-    this.emit('ending');
+    this.emit("save");
+    this.emit("ending");
   }
   update(dt, input) {
     let { p, player: a, trial: q, trail: d } = this;
     if (this.cinema) {
       const old = this.cinema;
       this.cinema += dt;
-      if (old < 3.405 && this.cinema >= 3.405) this.emit('fx', 6);
+      if (old < 3.405 && this.cinema >= 3.405) this.emit("fx", 6);
       if (this.cinema >= 8.68) this.skipFilm();
       return;
     }
@@ -357,7 +400,7 @@ export class Game {
     this.aim = input.aim;
     if (this.timer >= 2) {
       this.timer = 0;
-      this.emit('save');
+      this.emit("save");
     }
     if (this.path.length) {
       if (
@@ -371,9 +414,14 @@ export class Game {
         this.path = [];
       else {
         const [tx, tz] = this.path[0];
-        if (dist(p, tx, tz) < (this.path.length === 1 ? 1.28 : 0.64)) this.path.shift();
+        if (dist(p, tx, tz) < (this.path.length === 1 ? 1.28 : 0.64))
+          this.path.shift();
         if (this.path.length)
-          p.yaw = turn(p.yaw, Math.atan2(p.x - this.path[0][0], p.z - this.path[0][1]), dt * 19);
+          p.yaw = turn(
+            p.yaw,
+            Math.atan2(p.x - this.path[0][0], p.z - this.path[0][1]),
+            dt * 19,
+          );
       }
     }
     this.road.steer(dt, input);
@@ -388,14 +436,20 @@ export class Game {
     }
     a.pitch = clamp(a.pitch + input.pitch * dt, -0.3, 0.59);
     a.attack = Math.max(0, a.attack - dt);
-    let home = p.area === 'home' || p.area === 'shop',
+    let home = p.area === "home" || p.area === "shop",
       cs = Math.cos(p.yaw),
       sn = Math.sin(p.yaw),
       x = input.dx * cs + input.dz * sn,
       z = input.dz * cs - input.dx * sn;
     let mag = Math.hypot(x, z),
       speed =
-        ((home ? 3.95 : this.aim ? 3.2 : input.fast ? 7.14 * (p.cards.includes(1) ? 1.2 : 1) : 4.66) *
+        ((home
+          ? 3.95
+          : this.aim
+            ? 3.2
+            : input.fast
+              ? 7.14 * (p.cards.includes(1) ? 1.2 : 1)
+              : 4.66) *
           dt *
           this.road.boost()) /
         Math.max(1, mag);
@@ -412,13 +466,14 @@ export class Game {
       a.face = turn(a.face, Math.atan2(x, z), dt * 18);
       step(p, x * speed, z * speed, this.solid, home);
     }
-    a.vy -= (this.road.active && [2, 4].includes(this.road.id) ? 9.48 : 18.71) * dt;
+    a.vy -=
+      (this.road.active && [2, 4].includes(this.road.id) ? 9.48 : 18.71) * dt;
     a.y = Math.max(0, a.y + a.vy * dt);
     if (a.y === 0) {
       a.vy = 0;
       this.road.jumpCount = 0;
     }
-    if (p.area === 'town') {
+    if (p.area === "town") {
       this.nearby.forEach((c, i) => {
         const n = neighbors[i],
           close = dist(p, c.x, c.z) < 3.03;
@@ -439,14 +494,17 @@ export class Game {
         }
       });
       coins.forEach(([x, z], i) => {
-        if (!p.coins.includes(i) && dist(p, x, z) < (p.cards.includes(3) ? 2.5 : 1.01)) {
+        if (
+          !p.coins.includes(i) &&
+          dist(p, x, z) < (p.cards.includes(3) ? 2.5 : 1.01)
+        ) {
           p.coins.push(i);
           p.money += 3;
           p.xp += 12;
           this.view.burst(x, 0.18, z);
-          this.emit('fx', 1);
-          this.emit('money');
-          this.emit('save');
+          this.emit("fx", 1);
+          this.emit("money");
+          this.emit("save");
         }
       });
     }
@@ -477,7 +535,7 @@ export class Game {
     if (q.id === 1) {
       let [rx, rz, high] = hoops[q.step];
       if (dist(p, rx, rz) < 1.237 && (!high || a.y > 0.414)) {
-        this.emit('fx', 1);
+        this.emit("fx", 1);
         this.view.burst(rx, 0.31, rz, 0xfed53e, 1.788);
         q.step++;
         q.steer = 0.42;
@@ -507,12 +565,12 @@ export class Game {
             if (q.shield) {
               q.shield = false;
               this.view.burst(p.x, 0.86, p.z, 0x9cfeff, 1.8);
-              this.emit('msg', '¡Crywolf bloqueó el golpe!');
-              this.emit('fx', 1);
+              this.emit("msg", "¡Crywolf bloqueó el golpe!");
+              this.emit("fx", 1);
               return;
             }
             p.hp = Math.max(0, p.hp - 25);
-            this.emit('hurt');
+            this.emit("hurt");
             if (!p.hp) {
               this.lose();
               return;
