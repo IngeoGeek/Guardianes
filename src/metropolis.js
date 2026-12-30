@@ -13,6 +13,12 @@ export const shops = [
   { name: "Puerto Elyx", pos: [151, 203], stock: [1, 3, 4, 5], icon: "coin" },
   { name: "Café del Viento", pos: [-201, -155], stock: [0, 1, 4], icon: "heart" },
 ];
+// The historic market faces north; the seven newer shops face south.
+export function shopExit(index) {
+  const i=shops[index]?index:0;
+  const [x,z]=shops[i].pos;
+  return {x,z:z+(i===0?-2.8:2.8),yaw:i===0?0:Math.PI};
+}
 export const portalSites = Array.from({ length: 7 }, (_, i) => {
   const a = Math.PI + (i - 3) * 0.36;
   return [

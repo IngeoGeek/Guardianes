@@ -1,11 +1,35 @@
 import { neighbors, coins, chests, shades, hoops, exit, gate } from "./data.js";
-import { cityLimit } from "./metropolis.js";
+import { cityLimit, shops, shopExit } from "./metropolis.js";
 import { Journey, streetPath } from "./journey.js";
 export const dist = (p, x, z) => Math.hypot(x - p.x, z - p.z);
 export const clamp = (a, min, max) => Math.max(min, Math.min(max, a));
 export const turn = (a, b, t) =>
   a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, t);
 export const next = (p) => neighbors.findIndex((n, i) => !p.done.includes(i));
+// Recover corrupted or old saved positions without changing mission progress.
+export function walkable(x,z,solid,area,pad=.34) {
+  const xlim=area==="shop"?7.087:cityLimit, zlim=area==="shop"?5.354:cityLimit;
+  return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=xlim&&Math.abs(z)<=zlim&&
+    !solid.some(b=>Math.abs(x-b.x)<b.w+pad&&Math.abs(z-b.z)<b.d+pad);
+}
+function safeArrival(p,solid,road) {
+  if(!["town","shop"].includes(p.area)||walkable(p.x,p.z,solid,p.area,0.291))return false;
+  if(p.area==="shop"){
+    Object.assign(p,{x:0,z:2.1,yaw:0});return true;
+  }
+  // Prior versions saved the market exit inside its building. Prefer its sidewalk.
+  const i=road.j.shopIndex,door=shops[i]?.pos;
+  if(door&&dist(p,...door)<6){
+    const a=shopExit(i);if(walkable(a.x,a.z,solid,p.area)){Object.assign(p,a);return true}
+  }
+  const ox=Number.isFinite(p.x)?clamp(p.x,-cityLimit,cityLimit):0;
+  const oz=Number.isFinite(p.z)?clamp(p.z,-cityLimit,cityLimit):13.411;
+  for(let r=.5;r<=25;r+=.5)for(let n=0;n<24;n++){
+    const a=n*Math.PI/12,x=ox+r*Math.cos(a),z=oz+r*Math.sin(a);
+    if(walkable(x,z,solid,p.area)){Object.assign(p,{x,z});return true}
+  }
+  Object.assign(p,{x:0,z:13.411,yaw:0});return true;
+}
 function step(p, dx, dz, solid, home, pad = 0.291) {
   for (let k of ["x", "z"]) {
     let limit = home
@@ -47,7 +71,7 @@ export class Game {
     this.road = new Journey(this);
     this.enter(p.area, false);
   }
-  enter(area, relocate = true) {
+  enter(area, relocate = true, arrival = null) {
     this.path = [];
     const p = this.p,
       h = area === "home";
@@ -60,6 +84,10 @@ export class Game {
       p.yaw = h ? Math.PI : 0;
       this.road.spawn();
     }
+    if(arrival)Object.assign(p,arrival);
+    const recovered=safeArrival(p,this.solid,this.road);
+    if(!Number.isFinite(p.yaw))p.yaw=0;
+    this.player.speed=0;this.player.attack=0;
     this.player.face = p.yaw + Math.PI;
     this.player.y = 0;
     this.player.vy = 0;
@@ -74,6 +102,7 @@ export class Game {
     this.fetchTime = 0;
     this.ball = { x: -3.36, y: 0.27, z: -2.62 };
     if (relocate) this.emit("entered");
+    else if(recovered)this.recovered=true;
   }
   get target() {
     const { p, trial: q } = this;

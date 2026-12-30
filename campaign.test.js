@@ -399,3 +399,33 @@ test("5.10 · Migración desde 4.9 y expediciones Eco conserva núcleos y no rei
  let r=create(p).r;assert.equal(r.j.cores,6);assert.equal(r.j.progress[4],5);assert.equal(r.j.progress[5],4);assert.equal(r.j.progress[6],1);
  r.j.progress[5]=6;const next=create(structuredClone(p)).r;assert.equal(next.j.progress[5],6);assert.equal(next.p.money,999);
 });
+
+test("5.10.1 · Se sale por las ocho puertas sin quedar dentro de ningún edificio",()=>{
+  for(const [i,s] of shops.entries()){
+    const a=create(),{g,r,p,step}=a;g.enter("town");[p.x,p.z]=s.pos;
+    assert.equal(g.prompt[0],"store");g.use();assert.equal(p.area,"shop");assert.equal(r.j.shopIndex,i);
+    approach(a,[0,-1.5],.5);assert.equal(g.prompt[0],"buy");
+    approach(a,[0,4.2],.5);assert.equal(g.prompt[0],"return");
+    g.use();assert.equal(p.area,"town");
+    assert.ok(!g.solid.some(b=>Math.abs(p.x-b.x)<b.w+.291&&Math.abs(p.z-b.z)<b.d+.291),s.name);
+    assert.notEqual(g.prompt?.[0],"store");
+    const [x,z]=[p.x,p.z];
+    for(let n=0;n<60;n++)step(0,-1);
+    assert.ok(dist(p,x,z)>2,s.name+" tiene salida transitable");
+    const saved=structuredClone(p);assert.equal(create(saved).p.area,"town");
+  }
+});
+test("5.10.1 · Recupera la partida atrapada de la versión anterior sin borrar monedas ni progreso",()=>{
+  const old=fresh(newHero());old.area="town";old.x=9.5;old.z=8.2;old.money=119;old.xp=740;old.cards=[0,2];old.journey={edition:510,cores:1,progress:[9,0,0,0,0,0,0],shopIndex:0};
+  const {g,p,r,step}=create(old);
+  assert.ok(g.recovered);assert.equal(p.area,"town");
+  assert.equal(p.money,119);assert.equal(p.xp,740);assert.deepEqual(p.cards,[0,2]);assert.equal(r.j.cores,1);
+  assert.ok(!g.solid.some(b=>Math.abs(p.x-b.x)<b.w+.291&&Math.abs(p.z-b.z)<b.d+.291));
+  const [x,z]=[p.x,p.z];for(let n=0;n<60;n++)step(0,-1);assert.ok(dist(p,x,z)>2);
+});
+test("5.10.1 · Recupera coordenadas erróneas dentro de la tienda y permite salida rápida desde cualquier punto",()=>{
+  const old=fresh(newHero());old.area="shop";old.x=151;old.z=-152;old.journey={edition:510,shopIndex:4};
+  const {g,p,r}=create(old);assert.ok(g.recovered);assert.equal(p.area,"shop");assert.ok(Math.abs(p.x)<5&&Math.abs(p.z)<5);
+  assert.ok(r.exitShop());assert.equal(p.area,"town");assert.ok(dist(p,...shops[4].pos)<4);
+  assert.equal(r.exitShop(),false);
+});

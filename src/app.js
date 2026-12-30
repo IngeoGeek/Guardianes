@@ -242,7 +242,7 @@ function pause() {
   panel(
     "pause",
     "Pausa",
-    `<div class="stack">${btn("resume", "Seguir jugando", "play", "btn gold")}<div class="pair">${btn("map", "Mapa", "map")}${btn("bag", "Mochila", "bag")}${btn("quests", "Misiones", "compass")}${btn("book", "Códice", "book")}</div>${btn("atlas", "Dimensiones", "star")}${current().journey.homecoming ? btn("epilogue","Epílogo y Nueva Partida+","star") : ""}${btn("settings", "Configuración y controles", "gear")}${game.trial || game.road.play ? btn("abandon", "Salir de la prueba", "back") : ""}${btn("title", "Guardar e ir al inicio", "home")}</div>`,
+    `<div class="stack">${btn("resume", "Seguir jugando", "play", "btn gold")}<div class="pair">${btn("map", "Mapa", "map")}${btn("bag", "Mochila", "bag")}${btn("quests", "Misiones", "compass")}${btn("book", "Códice", "book")}</div>${current().area==="shop"?btn("exitshop","Salir a la calle","back","btn gold"):""}${btn("atlas", "Dimensiones", "star")}${current().journey.homecoming ? btn("epilogue","Epílogo y Nueva Partida+","star") : ""}${btn("settings", "Configuración y controles", "gear")}${game.trial || game.road.play ? btn("abandon", "Salir de la prueba", "back") : ""}${btn("title", "Guardar e ir al inicio", "home")}</div>`,
     {
       tag: `${current().avatar.name} · ${place(current())} · Casilla ${idx + 1}`,
     },
@@ -391,6 +391,7 @@ async function start(p) {
   game = new Game(p, view, onGame);
   save();
   resume();
+  if(game.recovered)toast("¡Listo! Te devolvimos a un lugar seguro.");
   if (!p.met)
     dialog(
       "opening",
@@ -561,7 +562,7 @@ function onGame(id, v) {
             ? current().area === "lab"
               ? "Laboratorio secreto"
               : worlds[game.road.id].region
-            : "Tienda · Acércate al mostrador",
+            : "Tienda · Compra o usa Salir a la calle",
         );
       if (current().area === "town" && !current().outside) {
         current().outside = true;
@@ -767,6 +768,9 @@ async function act(keyName) {
     }
     case "homecoming":
       onGame("homecoming");
+      break;
+    case "exitshop":
+      if(current()?.area==="shop"){resume();game.road.exitShop();}
       break;
     case "buyitem":
       game.road.buy(i);
@@ -1449,11 +1453,13 @@ function updateHud() {
         ? "<b>L</b> Mover <b>R</b> Cámara <b>A</b> Saltar / hablar <b>RT</b> Pulso"
         : "<b>WASD</b> Mover <b>Q E</b> Cámara <b>Espacio</b> Saltar <b>F</b> Acción " +
           (h ? "" : "<b>J</b> Pulso <b>G</b> Guía");
+    if (!touch && p.area==="shop")$("hint").innerHTML=gamepad?"<b>A</b> Interactuar · <b>Menú</b> Salir a la calle":"<b>WASD</b> Mover · <b>F</b> Interactuar · <b>Esc</b> Salida rápida";
     if (!touch && r.boss)
       $("hint").innerHTML = gamepad
         ? "<b>RT</b> Pulso continuo <b>A</b> Descarga / Salto"
         : "Mantén <b>J</b> Pulso <b>F</b> Descarga <b>Espacio</b> Salto";
     $("skills").classList.toggle("indoors", h || r.drive);
+    $("shopExit").hidden=p.area!=="shop";
   }
   let marks = "";
   if (!q && p.area === "town" && !r.drive) {

@@ -1,4 +1,4 @@
-const VERSION = "guardianes-5.10-r01";
+const VERSION = "guardianes-5.10.1-r01";
 const ASSETS = [
   "./",
   "./index.html",

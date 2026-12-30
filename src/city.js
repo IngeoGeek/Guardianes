@@ -60,7 +60,13 @@ export function district(root, g, solid, occluders) {
   root.add(door);
   door.position.set(portal[0], 0, portal[1]);
   door.scale.setScalar(0.812);
-  sign(root, "TIENDA", 9.5, 3.73, 7.24, Math.PI, 3.75);
+  sign(root, "MERCADO ELYX", 9.5, 3.73, 7.24, Math.PI, 4.1);
+  for(const x of [8.1,10.9]){
+    box(g,"#544370",x,1.12,7.86,.14,2.24,.15);
+    box(g,"!#ffdb82",x,1.95,7.72,.27,.42,.14);
+  }
+  box(g,"#ffd791",9.5,.014,7.22,2.8,.038,1.1);
+  box(g,"#235b68",9.5,.038,7.22,2.55,.016,.88);
   for (let j = -5; j <= 5; j++)
     box(
       g,
@@ -190,17 +196,27 @@ export function shop(parent) {
       { x: -6.244, z: 0, w: 0.823, d: 5.81 },
       { x: 6.244, z: 0, w: 0.823, d: 5.81 },
     ];
-  for (let j = 0; j < 21; j++)
-    box(
-      g,
-      j % 2 ? "#c27542" : "#c67c52",
-      0,
-      -0.095,
-      j * 0.56 - 5.6,
-      15,
-      0.19,
-      0.56,
-    );
+  // Original painted timber texture, tiled across the floor.
+  const rand=seed(861);
+  const parquet=tex(512,(ctx,w)=>{
+    ctx.fillStyle="#92522c";ctx.fillRect(0,0,w,w);
+    for(let i=0;i<8;i++)for(let j=-1;j<4;j++){
+      const x=(j+(i%2)*.5)*128,y=i*64;
+      ctx.fillStyle=["#b87344","#c68553","#b9784d","#d39a65"][Math.floor(rand()*4)];
+      ctx.fillRect(x+1,y+1,126,62);
+      ctx.fillStyle="#70412745";
+      for(let n=0;n<12;n++)ctx.fillRect(x+rand()*110,y+rand()*61,8+rand()*35,1.3);
+      ctx.fillStyle="#ffce9270";ctx.fillRect(x+2,y+2,124,2);
+    }
+  });
+  parquet.wrapS=parquet.wrapT=T.RepeatWrapping;parquet.repeat.set(3,3);
+  const floor=mesh(root,new T.PlaneGeometry(15,11.9),new T.MeshToonMaterial({map:parquet}),0,.001,0);
+  floor.rotation.x=-Math.PI/2;floor.castShadow=false;
+  // Golden cornice and posts lend the shops a crafted fantasy look.
+  for(const side of [-1,1])for(const z of [-4.9,.2,4.9]){
+    box(g,"#69452f",side*7.1,2.65,z,.3,5.3,.28);
+    box(g,"#be8f52",side*7.1,4.65,z,.48,.25,.44);
+  }
   let walls = [];
   for (let i = 0; i < 4; i++) {
     const a = node(root);
@@ -209,7 +225,27 @@ export function shop(parent) {
     box(a, stone, 0, 2.733, -d, 15, 5.47, 0.16);
     box(a, wood, 0, 0.716, -d + 0.084, 15, 1.431, 0.12);
     box(a, wood, 0, 4.9, -d + 0.11, 15, 0.208, 0.15);
-    if (i === 2) box(a, blue, 0, 1.7, -d + 0.21, 2, 3.4, 0.16);
+    if (i === 2) {
+      box(a,ink,0,1.69,-d+.18,2.66,3.38,.19);
+      box(a,blue,0,1.55,-d+.29,2.28,3.1,.14);
+      for(const x of [-.58,.58]){
+        box(a,"#8ce4d9",x,2.17,-d+.38,1.0,1.44,.035);
+        box(a,"#f0d4a0",x,2.17,-d+.42,.035,1.44,.04);
+        box(a,"#f0d4a0",x,2.17,-d+.42,1.0,.045,.04);
+      }
+      gem(a,gold,.17,1.13,-d+.43,.08,.09);
+      sign(a,"SALIDA",0,3.76,-d+.22,0,2.0);
+      for(const x of [-1.55,1.55]){box(a,"#654c39",x,2.65,-d+.17,.24,5.2,.27);egg(a,"!#ffe4a8",x,2.1,-d+.42,.17,.26,.15)}
+    } else if(i===0) {
+      for(const x of [-5.1,5.1]){
+        box(a,ink,x,2.86,-d+.15,2.33,2.2,.18);
+        box(a,"#71a9c5",x,2.86,-d+.26,2.12,1.97,.05);
+        box(a,"#c3ecf2",x-.45,3.29,-d+.30,.72,.80,.025);
+        box(a,"#f0d0a2",x,2.86,-d+.34,.10,2.04,.04);
+        box(a,"#f0d0a2",x,2.86,-d+.34,2.17,.10,.04);
+        box(a,wood,x,1.74,-d+.32,2.55,.13,.48);
+      }
+    }
     bake(a);
     walls.push([a, d]);
   }
@@ -249,9 +285,45 @@ export function shop(parent) {
         0.218,
       );
   }
-  box(g, "#9a3240", 0, 0.012, 1.323, 3.473, 0.023, 6.85);
-  for (let s of [-1, 1])
-    box(g, gold, 1.539 * s, 0.031, 1.323, 0.071, 0.013, 6.85);
+  // Every shop uses its own carpet, emblem, palette and stock display.
+  const themes=["#9b3c4e","#d98135","#265f91","#458e83","#7751af","#507c43","#327f99","#b16d46"];
+  const goods=shops.map((s,i)=>{
+    const a=node(root);
+    box(a,themes[i],0,.027,1.20,3.55,.025,6.6);
+    for(const x of [-1.55,1.55])box(a,gold,x,.048,1.20,.055,.014,6.4);
+    for(const z of [-1.9,4.28])box(a,gold,0,.048,z,3.14,.014,.065);
+    ring(a,"#eec981",0,.05,2.6,.76,.026).rotation.x=Math.PI/2;
+    const symbol=box(a,"#f9d48b",0,.05,2.6,.73,.012,.73);symbol.rotation.y=Math.PI/4;
+    box(a,themes[i],0,.65,-2.38,8.6,.76,.04);
+    for(let j=0;j<s.stock.length;j++){
+      const item=s.stock[j], x=(j-(s.stock.length-1)/2)*1.13;
+      cyl(a,"#674c47",x,1.155,-3.03,.39,.42,.11,12);
+      if(item===0||item===4){egg(a,"#dca34e",x,1.43,-3.03,.29,.22,.18);for(let k=-1;k<=1;k++)box(a,"#fff0ac",x+k*.11,1.63,-3.03,.045,.026,.20).rotation.y=.4}
+      else if(item===1){cyl(a,"#5dd7d9",x,1.44,-3.03,.19,.25,.44);cyl(a,gold,x,1.72,-3.03,.13,.13,.13);gem(a,"!#c8fff4",x,1.43,-2.80,.07,.09)}
+      else if(item===2){gem(a,"#ffc54a",x,1.46,-3.03,.26,.38)}
+      else if(item===3){box(a,"#6e82dc",x,1.39,-3.03,.46,.40,.37);box(a,"#cbd4ff",x,1.60,-3.03,.48,.055,.40)}
+      else {box(a,"#526d8a",x,1.43,-3.03,.44,.42,.40);ring(a,"!#80d6ff",x,1.45,-2.79,.14,.04);}
+    }
+    for(const x of [-3.95,3.95]){
+      cyl(a,themes[i],x,1.29,-3.13,.31,.25,.27);
+      gem(a,gold,x,1.61,-3.13,.17,.25);
+    }
+    bake(a);a.visible=false;return a;
+  });
+  // Real exit symbol on the floor, visible even when the near wall is cut away.
+  const threshold=node(g,0,.045,4.82);
+  box(threshold,"#246d66",0,0,0,2.55,.025,.65);
+  for(let x of [-.72,0,.72]){
+    const mark=gem(threshold,"!#e8ffbe",x,.035,0,.16,.035);
+    mark.rotation.y=Math.PI/4;
+  }
+  for(const x of [-3.6,3.6]){
+    rod(g,"#725333",[x,4.9,-1.25],[x,3.95,-1.25],.045,.04);
+    cyl(g,"#62503a",x,3.91,-1.25,.32,.41,.1);
+    egg(g,"!#fff1bf",x,3.68,-1.25,.24,.23,.24);
+    cyl(g,"#b58748",x,3.45,-1.25,.38,.3,.09);
+    glow(root,0xffdd88,x,3.67,-1.25,1.26,.38);
+  }
   bake(g);
   const seller = person({ skin: 1 }, 1);
   seller.scale.setScalar(1.17);
@@ -267,6 +339,7 @@ export function shop(parent) {
           ? null
           : (s.visible = i === (S?.road?.j?.shopIndex ?? 0)),
       );
+      goods.forEach((a,i)=>a.visible=i===(S?.road?.j?.shopIndex??0));
       seller.userData.animate(t, 0, false, 0);
       for (let [a, d] of walls)
         a.visible =

@@ -4,6 +4,7 @@ import {
   portalSites,
   labDoor,
   shops,
+  shopExit,
 } from "./metropolis.js";
 import {
   worlds,
@@ -45,7 +46,7 @@ export class Journey {
     this.j = migrate(g.p);
     this.j.parking ??= parking.map((a) => a.slice());
     this.j.delivered ??= 0;
-    this.j.shopIndex ??= 0;
+    if(!shops[this.j.shopIndex])this.j.shopIndex=0;
     this.reset();
   }
   reset() {
@@ -128,7 +129,7 @@ export class Journey {
   }
   get target() {
     let { p, j, play: k, id, q } = this;
-    if (p.area === "shop") return [0, -2.6, "Mostrador"];
+    if (p.area === "shop") return p.z>2.45?[0,4.5,"Salida a la calle"]:[0,-1.5,"Mostrador"];
     if (!this.active) {
       if (this.follow) return this.follow;
       if (this.drive)
@@ -285,6 +286,12 @@ export class Journey {
     }
     if (p.area === "shop") Object.assign(p, { x: 0, z: 2.1, yaw: 0 });
   }
+  exitShop() {
+    if(this.p.area!=="shop")return false;
+    this.g.enter("town",true,shopExit(this.j.shopIndex));
+    this.save();
+    return true;
+  }
   buy(i) {
     const { p, j } = this;
     if (
@@ -320,15 +327,9 @@ export class Journey {
     const [action, , i] = h,
       { p, j, g, q, id } = this;
     switch (action) {
-      case "return": {
-        const [x, z] = shops[j.shopIndex].pos;
-        g.enter("town");
-        Object.assign(p, { x, z: z + 0.7, yaw: Math.PI });
-        g.trail.x = x + 1;
-        g.trail.z = z + 0.7;
-        this.save();
+      case "return":
+        this.exitShop();
         break;
-      }
       case "store":
         j.shopIndex = i ?? 0;
         g.enter("shop");

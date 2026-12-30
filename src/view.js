@@ -164,14 +164,19 @@ export class View {
       Math.min(
         devicePixelRatio,
         Math.sqrt(
-          (low ? 650000 : this.opts.quality === "high" ? 3200000 : 1670000) /
+          (low ? 650000 : this.opts.quality === "high" ? 4000000 : 1670000) /
             (w * h),
         ),
-        low ? 1 : 1.7,
+        low ? 1 : this.opts.quality === "high" ? 2 : 1.7,
       ),
     );
     this.r.setSize(w, h, false);
     this.r.shadowMap.enabled = !low;
+    const shadowSize=this.opts.quality==="high"?2048:1536;
+    if(this.sun.shadow.mapSize.x!==shadowSize){
+      this.sun.shadow.map?.dispose();this.sun.shadow.map=null;
+      this.sun.shadow.mapSize.set(shadowSize,shadowSize);
+    }
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
   }
@@ -468,7 +473,7 @@ export class View {
     if(p.area==="town"){
       // Do not put the camera inside a new high-rise facade.
       for(const b of this.space.solid||[]){
-        if(!b.outer||Math.hypot(b.x-p.x,b.z-p.z)>12)continue;
+        if(!b.tall||Math.hypot(b.x-p.x,b.z-p.z)>Math.max(b.w,b.d)+12)continue;
         for(let k=.7;k<dist;k+=.25)
           if(Math.abs(p.x+dx*k-b.x)<b.w+.2&&Math.abs(p.z+dz*k-b.z)<b.d+.2){dist=Math.max(1.0,k-.3);break}
       }
@@ -504,7 +509,7 @@ export class View {
       (boss ? 5.6 : ride ? (fly ? 5.67 : 4.3) : home ? 4.123 : 2.969) +
       player.pitch * dist +
       player.y * 0.42;
-    if (realm && dist < 5.4)
+    if ((realm || p.area==="town") && dist < 5.4)
       h = Math.max(2.94, h * (0.54 + (0.46 * dist) / 5.4));
     cam.position.set(p.x + dx * dist, h, p.z + dz * dist);
     cam.lookAt(
@@ -540,7 +545,7 @@ export class View {
       daylight ** 1.1,
     );
     this.hemi.color.set(home ? 0xfff2e5 : 0xc4d7ff);
-    this.hemi.intensity = home ? 1.9 : 1.09 + daylight * 0.70;
+    this.hemi.intensity = p.area==="shop" ? 1.65 : home ? 1.9 : 1.02 + daylight * 0.66;
     this.sun.intensity = home ? 1.55 : daylight * 2.14;
     this.sun.position.set(home ? -4 : -19, home ? 8 : 23, home ? -5 : 10);
     this.sun.target.position.set(
@@ -552,7 +557,7 @@ export class View {
       this.sun.position.x += p.x;
       this.sun.position.z += p.z;
     }
-    this.scene.fog.density = p.area === "town" ? 0.0068 : 0.014;
+    this.scene.fog.density = p.area === "town" ? 0.0058 : 0.014;
     this.scene.fog.color.setRGB(
       0.14 + 0.369 * daylight,
       0.158 + 0.54 * daylight,

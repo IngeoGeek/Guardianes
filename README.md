@@ -1,6 +1,6 @@
 # Guardianes de las Dimensiones
 
-**El despertar de los siete núcleos · Actualización 5.10 · El fin del multiverso**
+**El despertar de los siete núcleos · Actualización 5.10.1 · El fin del multiverso**
 
 [**Jugar en el navegador**](https://ingeogeek.github.io/Guardianes/)
 
@@ -101,3 +101,6 @@ El código de Three.js conserva su [licencia MIT](lib/THREE.txt). Las fuentes [L
 
 ### 4.9.1 · Metrópolis de Lumaria
 La superficie explorable pasa de 226 × 226 a 510 × 510 unidades (5,09 veces). El centro se renueva con edificios de varias plantas, las avenidas conectan con seis nuevas zonas; hay comercios, tráfico de vehículos y peatones, y rutas de Solovino hasta los puntos de interés. El laboratorio se traslada a una esquina del distrito industrial. Las dimensiones y el guardado de la campaña 4.9 siguen siendo compatibles.
+
+### 5.10.1 · Tiendas y acabado visual
+Corrige la salida del Mercado Elyx, que antes dejaba al personaje dentro del muro. Las ocho tiendas tienen una salida física y un acceso directo desde el menú de compras, el mapa y Pausa. Las posiciones atrapadas se reparan al cargar la partida. Añade suelos de madera, escaparates de productos, alfombras individuales, puertas iluminadas y gráficos altos con sombras y resolución mejoradas.
