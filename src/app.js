@@ -5,6 +5,7 @@ import {
   labDoor,
   shops,
   districtName,
+  destinations,
 } from "./metropolis.js";
 import {
   heroes,
@@ -455,7 +456,7 @@ function openAtlas() {
       !!(game?.trial || game?.road.play),
       slots.some((s) => !s),
     ),
-    { wide: true, tag: "Atlas de los núcleos · 4.9" },
+    { wide: true, tag: "Atlas de los núcleos · 4.9.1" },
   );
 }
 function onGame(id, v) {
@@ -760,6 +761,15 @@ async function act(keyName) {
       );
       $("toast").hidden = true;
       break;
+    case "district":
+    case "locateshop": {
+      const d=a==="district"?destinations[i]:shops[i];
+      if(!d)break;
+      
+      const park=game.road.drive&&a==="locateshop";
+      game.road.follow=[d.pos[0],d.pos[1]+(park?4.5:0),park?"Estacionar · "+d.name:d.name];resume();game.sniff();break;
+    }
+    case "delivery": game.road.follow=null;resume();game.sniff();break;
     case "locate": {
       const r = game.road;
       r.follow = [
@@ -786,6 +796,9 @@ async function act(keyName) {
           "Laboratorio secreto",
         ][i],
       );
+      if(r.drive&&[0,6,7,8,9].includes(i)){
+        r.follow[1]+=4.5;r.follow[2]="Estacionar · "+r.follow[2];
+      }
       resume();
       game.sniff();
       break;
@@ -1570,8 +1583,14 @@ window.addEventListener("appinstalled", () => {
   document.querySelector(".install").hidden = true;
   toast("Guardianes está instalado.");
 });
-if ("serviceWorker" in navigator && location.protocol !== "file:")
-  navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  const hadController=!!navigator.serviceWorker.controller;
+  let reloading=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(hadController&&!reloading){reloading=true;location.reload();}
+  });
+  navigator.serviceWorker.register("./sw.js",{scope:"./"}).then(r=>r.update()).catch(()=>{});
+}
 async function offlineStatus() {
   let ready = false;
   try {

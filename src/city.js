@@ -18,6 +18,7 @@ import {
   seed,
 } from "./shapes.js";
 import { vehicle, gateway } from "./models.js";
+import { shops,cityLimit } from "./metropolis.js";
 import { portal, cargoStops } from "./realms.js";
 import { person } from "./actors.js";
 const gold = "#ffc956",
@@ -87,8 +88,8 @@ export function district(root, g, solid, occluders) {
       }
     }
     for (let x = -44; x <= 44; x += 8) {
-      if (Math.abs(x) < 7) continue;
-      const h = 4 + rand() * 8,
+      if (Math.abs(x) < 7 || Math.abs(Math.abs(x)-28)<1) continue;
+      const h = 9 + rand() * 22,
         w = 6.16 + rand(),
         u = node(root);
       u.rotation.y = (i * tau) / 4;
@@ -145,7 +146,7 @@ export function district(root, g, solid, occluders) {
     }
     for (let j = 0; j < 10; j++) {
       let v = j * 11 - 50;
-      rock(a, "#658a80", v, 3, 123, 8, 8 + rand() * 6, 7);
+      rock(a, "#658a80", v, 3, 266, 8, 8 + rand() * 6, 7);
     }
   }
   const cars = [
@@ -212,12 +213,7 @@ export function shop(parent) {
     bake(a);
     walls.push([a, d]);
   }
-  const shopSigns = [
-    "MERCADO ELYX",
-    "CAFETERÍA AURORA",
-    "TALLER NOVA",
-    "BOTICA ESTELAR",
-  ].map((n) => sign(root, n, 0, 3.586, -5.76, 0, 6.65));
+  const shopSigns = shops.map(s=>s.name.toUpperCase()).map((n) => sign(root, n, 0, 3.586, -5.76, 0, 6.65));
   for (let s of [-1, 1])
     for (let i = 0; i < 4; i++) {
       const z = i * 2.277 - 3.15;

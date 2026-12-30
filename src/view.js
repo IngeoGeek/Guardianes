@@ -439,6 +439,14 @@ export class View {
         if (Math.abs(v) > 0.001)
           dist = Math.max(2.2, Math.min(dist, (Math.sign(v) * edge - x) / v));
     }
+    if(p.area==="town"){
+      // Do not put the camera inside a new high-rise facade.
+      for(const b of this.space.solid||[]){
+        if(!b.outer||Math.hypot(b.x-p.x,b.z-p.z)>12)continue;
+        for(let k=.7;k<dist;k+=.25)
+          if(Math.abs(p.x+dx*k-b.x)<b.w+.2&&Math.abs(p.z+dz*k-b.z)<b.d+.2){dist=Math.max(1.0,k-.3);break}
+      }
+    }
     this.noxu.visible =
       !home && !cinema && !ride && !boss && p.cards.includes(0);
     if (this.noxu.visible) {
@@ -517,7 +525,7 @@ export class View {
       this.sun.position.x += p.x;
       this.sun.position.z += p.z;
     }
-    this.scene.fog.density = p.area === "town" ? 0.009 : 0.014;
+    this.scene.fog.density = p.area === "town" ? 0.0068 : 0.014;
     this.scene.fog.color.setRGB(
       0.14 + 0.369 * daylight,
       0.158 + 0.54 * daylight,

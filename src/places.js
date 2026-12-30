@@ -17,7 +17,8 @@ import {
   sin,
   cos,
 } from "./shapes.js";
-import { urban } from "./urban.js";
+import {cityLimit} from "./metropolis.js";
+import { urban,building } from "./urban.js";
 import { district } from "./city.js";
 import { chests } from "./data.js";
 const wood = "#86482e",
@@ -536,7 +537,7 @@ export function town(parent) {
   };
   const block = (x, z, w, d, tall = false) =>
     solid.push({ x, z, w: w / 2, d: d / 2, tall });
-  surface(root, textile("grass", [59, 59]), 244, 244, -0.047);
+  surface(root, textile("grass", [125, 125]), 532, 532, -0.047);
   // Tile matching paths and circular plaza.
   let cobble = textile("stone", [1, 1]);
   cobble.map.repeat.set(8, 8);
@@ -557,6 +558,11 @@ export function town(parent) {
   for (let x of [-13.06, 13.06])
     for (let z of [-12.282, 11.88])
       surface(root, laneStone, 2.711, 10.55, -0.018, x, z);
+  // The historical plaza is a pedestrian island within the new city.
+  for(let x of [-27.9,27.9]){
+    surface(root,textile("stone",[1,9]),3.2,61,-.008,x,0);
+  }
+  for(let z of [-28.0,28.0])surface(root,textile("stone",[14,1]),59,3.3,-.008,0,z);
   fountain(g);
   block(0, 0, 3.922, 3.922);
   const diamond = node(root, 0, 2.974, 0);
@@ -588,16 +594,14 @@ export function town(parent) {
     [23, 1, -1, 7, 5, 5.57],
     [23, -10, -1, 6, 4.9, 3.574],
   ];
-  homes.forEach(([x, z, rot, w, d, h], i) => {
-    piece(
-      x,
-      z,
-      (rot % 2 ? d : w) / 2 + 0.93,
-      (rot % 2 ? w : d) / 2 + 0.93,
-      (j) =>
-        house(j, x, z, rot * half, w, d, h, palette[i % 5], roofs[(i * 3) % 5]),
-    );
-    block(x, z, rot % 2 ? d : w, rot % 2 ? w : d, true);
+  homes.forEach(([x,z,rot,w,d,h],i)=>{
+    if(i===0||i===4){
+      piece(x,z,(rot%2?d:w)/2+.93,(rot%2?w:d)/2+.93,j=>house(j,x,z,rot*half,w,d,h,palette[i%5],roofs[(i*3)%5]));
+      block(x,z,rot%2?d:w,rot%2?w:d,true);
+    }else {
+      // The first view of Lumaria is now an urban plaza framed by tall apartment buildings.
+      building(root,solid,occluders,x,z,rot%2?d:w,rot%2?w:d,9.8+(i%4)*3.5,i%4);
+    }
   });
   piece(0, -21.6, 2.5, 2.5, (o) => tower(o, 0, -21.6));
   block(0, -21.6, 4.47, 4.47, true);
@@ -676,8 +680,8 @@ export function town(parent) {
   });
   for (let i = 0; i < 35; i++) {
     const a = (tau * i) / 35,
-      x = sin(a) * 124,
-      z = cos(a) * 124;
+      x = sin(a) * 267,
+      z = cos(a) * 267;
     if (i % 2 === 0) tree(g, x, z, 1.36 + r() * 0.808, r, false);
     rock(
       g,
@@ -692,13 +696,13 @@ export function town(parent) {
     );
   }
   for (const s of [-1, 1]) {
-    for (let i = -112; i <= 112; i += 4) {
+    for (let i = -252; i <= 252; i += 8) {
       for (let k = 0; k < 2; k++) {
         let a = node(g);
         a.rotation.y = k * half;
-        box(a, wood, i, 0.486, s * 114, 0.206, 0.967, 0.185);
-        box(a, "#a56440", i + 2, 0.765, s * 114, 4, 0.145, 0.107);
-        box(a, "#9b533e", i + 2, 0.35, s * 114, 4, 0.148, 0.13);
+        box(a, wood, i, 0.486, s * 257, 0.206, 0.967, 0.185);
+        box(a, "#a56440", i + 4, 0.765, s * 257, 8, 0.145, 0.107);
+        box(a, "#9b533e", i + 4, 0.35, s * 257, 8, 0.148, 0.13);
       }
     }
     for (let z of [-15, -6.844, 6.774, 12.759]) {

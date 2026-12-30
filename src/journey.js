@@ -84,7 +84,7 @@ export class Journey {
   }
   get message() {
     if (this.drive)
-      return this.vehicle === 0 ? "Moto · Paseo libre" : "Carro · Paseo libre";
+      return this.follow?.[2] || (this.vehicle === 0 ? "Moto · Paseo libre" : "Carro · Paseo libre");
     if (this.p.area === "shop")
       return shops[this.j.shopIndex]?.name || "Mercado Elyx";
     if (!this.active)
@@ -880,74 +880,47 @@ export function streetPath(p, target, solid) {
       Math.abs(target[1]),
     ) > 40
   ) {
-    const N = 113,
-      r = 2,
-      wide = N * 2 + 1;
-    // Sparse graph of walkable grid intersections, using the same collision boxes.
-    const origin = -112,
-      W = 113,
-      at = (x, z) =>
-        Math.round((x - origin) / r) + Math.round((z - origin) / r) * W;
-    const pos = (i) => [origin + (i % W) * r, origin + Math.floor(i / W) * r];
-    const legal = ([x, z]) =>
-      Math.abs(x) <= cityLimit &&
-      Math.abs(z) <= cityLimit &&
-      !solid.some(
-        (b) => Math.abs(x - b.x) < b.w + 0.53 && Math.abs(z - b.z) < b.d + 0.53,
-      );
-    const nearest = (a) => {
-      const k = at(...a),
-        [x, z] = pos(k);
-      let best = -1,
-        dist = 1e9;
-      for (let i = -3; i <= 3; i++)
-        for (let j = -3; j <= 3; j++) {
-          let v = [x + i * r, z + j * r],
-            d = Math.hypot(v[0] - a[0], v[1] - a[1]);
-          if (d < dist && legal(v) && !blocked(a, v)) {
-            dist = d;
-            best = at(...v);
-          }
-        }
+    const r=2,W=Math.floor(cityLimit/2)*2+1,origin=-(W-1);
+    const at=(x,z)=>Math.round((x-origin)/r)+Math.round((z-origin)/r)*W;
+    const pos=i=>[origin+(i%W)*r,origin+Math.floor(i/W)*r];
+    const occupied=new Uint8Array(W*W);
+    // Rasterize with a safety margin to prevent clipping between grid cells.
+    for(const b of solid){
+      const loX=Math.max(0,Math.ceil((b.x-b.w-.84-origin)/r)),
+            hiX=Math.min(W-1,Math.floor((b.x+b.w+.84-origin)/r)),
+            loZ=Math.max(0,Math.ceil((b.z-b.d-.84-origin)/r)),
+            hiZ=Math.min(W-1,Math.floor((b.z+b.d+.84-origin)/r));
+      for(let iz=loZ;iz<=hiZ;iz++)for(let ix=loX;ix<=hiX;ix++)occupied[ix+iz*W]=1;
+    }
+    const nearest=a=>{
+      let xi=Math.round((a[0]-origin)/r),zi=Math.round((a[1]-origin)/r),best=-1,dist=Infinity;
+      for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+        let x=xi+i,z=zi+j;if(x<0||z<0||x>=W||z>=W)continue;
+        let k=x+z*W,v=pos(k),d=Math.hypot(v[0]-a[0],v[1]-a[1]);
+        if(!occupied[k]&&d<dist&&!blocked(a,v)){dist=d;best=k;}
+      }
       return best;
     };
-    const start = nearest(from),
-      end = nearest(target);
-    if (start >= 0 && end >= 0) {
-      const queue = [start],
-        seen = new Set([start]),
-        prev = new Map();
-      for (let i = 0; i < queue.length; i++) {
-        const u = queue[i];
-        if (u === end) break;
-        const [x, z] = pos(u);
-        for (let [dx, dz] of [
-          [r, 0],
-          [-r, 0],
-          [0, r],
-          [0, -r],
-        ]) {
-          let v = [x + dx, z + dz],
-            k = at(...v);
-          if (!seen.has(k) && legal(v) && !blocked([x, z], v)) {
-            queue.push(k);
-            seen.add(k);
-            prev.set(k, u);
-          }
+    const start=nearest(from),end=nearest(target);
+    if(start>=0&&end>=0){
+      const queue=new Int32Array(W*W),prev=new Int32Array(W*W).fill(-1);
+      let head=0,tail=1;queue[0]=start;prev[start]=start;
+      while(head<tail){
+        const u=queue[head++];if(u===end)break;
+        const x=u%W,z=Math.floor(u/W);
+        for(const k of [x>0?u-1:-1,x<W-1?u+1:-1,z>0?u-W:-1,z<W-1?u+W:-1]){
+          if(k>=0&&prev[k]<0&&!occupied[k]){prev[k]=u;queue[tail++]=k;}
         }
       }
-      if (seen.has(end)) {
-        let route = [target];
-        for (let u = end; u !== start; u = prev.get(u)) route.unshift(pos(u));
-        route.unshift(pos(start));
-        const result = [];
-        let last = from;
-        while (route.length) {
-          let i = route.length - 1;
-          while (i > 0 && blocked(last, route[i])) i--;
-          last = route[i];
-          result.push(last);
-          route.splice(0, i + 1);
+      if(prev[end]>=0){
+        const route=[target];
+        for(let u=end;u!==start;u=prev[u])route.push(pos(u));
+        route.push(pos(start));route.reverse();
+        const result=[];let last=from,offset=0;
+        while(offset<route.length){
+          let i=route.length-1;
+          while(i>offset&&blocked(last,route[i]))i--;
+          last=route[i];result.push(last);offset=i+1;
         }
         return result;
       }

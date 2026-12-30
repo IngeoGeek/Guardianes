@@ -10,6 +10,8 @@ import {
   labDoor,
   portalSites,
   cityLimit,
+  formerLimit,
+  destinations,
   shops,
   makeTraffic,
   trafficPosition,
@@ -148,7 +150,7 @@ for (const fast of [false, true])
             assert.equal(p.area, "town");
             // Navigate the actual city using the same route finder and collision map.
             g.sniff();
-            for (let t = 0; t < 5100 && g.prompt?.[0] !== "labdoor"; t++)
+            for (let t = 0; t < 14000 && g.prompt?.[0] !== "labdoor"; t++)
               a.step(0, -1);
             assert.equal(
               g.prompt?.[0],
@@ -302,7 +304,7 @@ test("La ciudad ampliada tiene cinco veces la superficie y siete portales físic
   const { g, r, p } = create();
   g.enter("town");
   p.end = true;
-  assert.ok((cityLimit / 50.3) ** 2 >= 5);
+  assert.ok((cityLimit / formerLimit) ** 2 >= 5);
   for (let [i, [x, z]] of portalSites.entries()) {
     [p.x, p.z] = [x, z];
     assert.equal(g.prompt?.[0], "physicalportal");
@@ -321,7 +323,7 @@ test("La ciudad ampliada tiene cinco veces la superficie y siete portales físic
   assert.equal(r.q.kind, "lock");
   assert.equal(r.moveTo("rift1"), false);
 });
-test("Las cuatro tiendas están disponibles y el tráfico responde a los semáforos", () => {
+test("Las ocho tiendas están disponibles y el tráfico responde a los semáforos", () => {
   const { g, r, p } = create();
   g.enter("town");
   for (let [i, shop] of shops.entries()) {
@@ -336,7 +338,7 @@ test("Las cuatro tiendas están disponibles y el tráfico responde a los semáfo
   assert.ok(traffic.some((c) => c.moto) && traffic.some((c) => !c.moto));
   const car = {
     ...traffic.find((c) => c.axis === 0 && c.line === 60 && c.d === 1),
-    s: 44,
+    s: 186,
     speed: 0,
   };
   const [x, z] = trafficPosition(car);
@@ -345,4 +347,25 @@ test("Las cuatro tiendas están disponibles y el tráfico responde a los semáfo
   assert.ok(trafficPosition(car)[0] <= -65.1);
   for (let i = 0; i < 120; i++) tickTraffic([car], 1 + i / 60, 1 / 60);
   assert.ok(trafficPosition(car)[0] > -65);
+});
+
+test("Metrópolis: recorrer desde casa los seis barrios nuevos y entrar a una tienda lejana",()=>{
+  const a=create(),{g,r,p}=a;g.enter("town");
+  const outer=rooms.town.filter(b=>b.outer&&b.tall);
+  assert.ok(outer.length>300, "las afueras tienen edificios reales");
+  for(const sx of [-1,1])for(const sz of [-1,1])
+    assert.ok(outer.filter(b=>sx*b.x>formerLimit&&sz*b.z>formerLimit).length>35);
+  approach(a,r.j.parking[1]);g.use();assert.ok(r.drive);
+  for(const d of destinations.slice(1)){
+    r.follow=[...d.pos,d.name];g.sniff();
+    for(let i=0;i<14000&&dist(p,...d.pos)>1.6;i++)a.step(0,-1);
+    assert.ok(dist(p,...d.pos)<=1.6, d.name+" "+p.x+","+p.z);
+  }
+  const spot=[shops[4].pos[0],shops[4].pos[1]+4.5];
+  r.follow=[...spot,"Estacionamiento"];g.sniff();
+  for(let i=0;i<14000&&dist(p,...spot)>1.25;i++)a.step(0,-1);
+  assert.ok(dist(p,...spot)<=1.25);
+  g.use();assert.ok(!r.drive);
+  approach(a,shops[4].pos);
+  assert.equal(g.prompt?.[0],"store");g.use();assert.equal(p.area,"shop");
 });

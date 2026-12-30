@@ -1,6 +1,7 @@
 import * as T from "../lib/three.module.min.js";
 import {
   node,
+  mat,
   box,
   cyl,
   egg,
@@ -19,6 +20,9 @@ import { worlds, isOpen } from "./realms.js";
 import { sign } from "./city.js";
 import {
   cityLimit,
+  formerLimit,
+  innerRoads,
+  destinations,
   portalSquare,
   portalSites,
   labDoor,
@@ -77,7 +81,7 @@ function light(g, x, z) {
   box(g, "#435365", x + 0.57, 3.47, z, 0.72, 0.19, 0.43);
   box(g, "!#ffeed2", x + 0.57, 3.34, z, 0.56, 0.08, 0.32);
 }
-function building(root, solid, occluders, x, z, w, d, h, i) {
+export function building(root, solid, occluders, x, z, w, d, h, i) {
   const o = node(root, x, 0, z);
   box(
     o,
@@ -149,7 +153,7 @@ function store(root, solid, occluders, i) {
   for (let j = -5; j <= 5; j++)
     box(
       o,
-      j % 2 === 0 ? cream : ["#d95852", "#47b74f", "#3586bd"][i - 1],
+      j % 2 === 0 ? cream : ["#d95852", "#47b74f", "#3586bd"][(i - 1) % 3],
       j * 0.48,
       3.12,
       4,
@@ -170,14 +174,118 @@ function trafficLight(g, x, z, axis, reverse = false) {
     egg(o, m, 0, 3.73 - j * 0.37, 0.2, 0.169, 0.169, 0.075);
     lights.push(m);
   }
-  return { lights, axis, x, z };
+  return { o, lights, axis, x, z };
+}
+// Each outer block contains actual buildings and collision volumes. Texture
+// instances share GPU buffers, so distant neighborhoods cost little to render.
+const unitPlane=new T.PlaneGeometry(1,1);
+unitPlane.userData.shared=true;
+function outerMetro(root,solid,occluders,rnd){
+  const chunks=[], edges=[-cityLimit,...roads,cityLimit], reserved=[
+    ...shops.slice(4).map(s=>[s.pos[0],s.pos[1]-3,12]),
+    [labDoor[0],labDoor[1],18],
+    [-204,155,20], [204,200,19], [155,222,13], [-241,200,13],
+    [155,-186,14]
+  ];
+  const reservedAt=(x,z)=>reserved.some(([a,b,r])=>Math.hypot(x-a,z-b)<r);
+  const intersects=(x,z,w,d)=>solid.some(b=>Math.abs(x-b.x)<w+b.w+1.4&&Math.abs(z-b.z)<d+b.d+1.4);
+  const block=(cx,cz)=>{const o=node(root);chunks.push({o,x:cx,z:cz});return o};
+  function park(g,x,z,w,d,kind){
+    flat(g,kind==="port"?"#76b2b8":"#83b97a",x,z,w,d,.009);
+    flat(g,"#d4c4a9",x,z,2.4,d,.015);
+    flat(g,"#d4c4a9",x,z,w,2.4,.016);
+    for(let dx of [-w*.34,w*.34])for(let dz of [-d*.33,d*.33]){
+      tree(g,x+dx,z+dz,1.45);
+      light(g,x+dx*.6,z+dz*.6);
+      box(g,"#ab7746",x+dx*.45,.39,z+dz*.8,2.2,.19,.57);
+      box(g,ink,x+dx*.45,.17,z+dz*.8,1.9,.35,.18);
+    }
+  }
+  for(let a=0;a<edges.length-1;a++)for(let b=0;b<edges.length-1;b++){
+    let x0=edges[a]+7.2,x1=edges[a+1]-7.2,z0=edges[b]+7.2,z1=edges[b+1]-7.2;
+    let cx=(x0+x1)/2,cz=(z0+z1)/2;
+    if(Math.max(Math.abs(cx),Math.abs(cz))<=formerLimit)continue;
+    if(x1-x0<5||z1-z0<5)continue;
+    let g=block(cx,cz),faces=new Map(), dummy=new T.Object3D(),count=0;
+    const garden=(a+b*3)%8===0&&Math.max(Math.abs(cx),Math.abs(cz))>140;
+    flat(g,garden?"#96c57b":"#c9c0b4",cx,cz,x1-x0+2,z1-z0+2,.002);
+    function face(c,x,y,z,w,h,yaw){
+      const m=mat(c);if(!faces.has(m))faces.set(m,[]);
+      dummy.position.set(x,y,z);dummy.scale.set(w,h,1);dummy.rotation.set(0,yaw,0);
+      dummy.updateMatrix();faces.get(m).push(dummy.matrix.clone());
+    }
+    for(let x=x0+4.8;x<=x1-3.8;x+=10.7)for(let z=z0+4.8;z<=z1-3.8;z+=10.7){
+      if(Math.max(Math.abs(x),Math.abs(z))<formerLimit+3 || reservedAt(x,z))continue;
+      let w=7.6+rnd()*1.1,d=7.6+rnd()*1.1;
+      if(intersects(x,z,w/2,d/2))continue;
+      if(garden||rnd()<.08){tree(g,x,z,1.1+rnd()*.4);continue}
+      let theme=cz<-116&&cx>0?1:cz>116&&cx>0?2:cz<-116?0:3;
+      let h=(theme===1?18:theme===2?10:theme===0?7:9)+rnd()*(theme===1?24:theme===0?10:20);
+      let i=(theme+Math.floor(rnd()*3))%4;
+      box(g,["#ffdeb2","#6fafbb","#c56c61","#ae9bcc"][i],x,h/2,z,w,h,d);
+      const f=tile(i,Math.max(1,Math.round(w/7)),Math.max(1,Math.round(h/7.3)));
+      for(let side of [-1,1]){
+        face(f,x,h/2,z+side*(d/2+.026),w-.08,h-.1,side===1?0:Math.PI);
+        face(f,x+side*(w/2+.026),h/2,z,d-.08,h-.1,side*Math.PI/2);
+      }
+      box(g,ink,x,h+.16,z,w+.37,.32,d+.37);
+      box(g,"#e4d1b7",x,.22,z,w+.18,.44,d+.18);
+      box(g,"#788a98",x,h+.65,z,w*.67,.66,d*.68);
+      box(g,"#b0c9ce",x+w*.17,h+1.15,z,w*.31,.82,d*.32);
+      if(theme===1){box(g,"#e5d9bf",x,h+1.9,z,.14,2.5,.14);}
+      box(g,ink,x,1.15,z+d/2+.05,1.5,2.25,.09);
+      box(g,"#86c4c8",x,1.15,z+d/2+.11,1.18,1.98,.05);
+      solid.push({x,z,w:w/2,d:d/2,tall:true,outer:true});
+      count++;
+    }
+    if(garden)park(g,cx,cz,Math.min(18,x1-x0),Math.min(18,z1-z0),"garden");
+    for(let x of [x0,x1])for(let z of [z0,z1])light(g,x,z);
+    bake(g);
+    for(const [m,matrices] of faces){
+      let im=new T.InstancedMesh(unitPlane,m,matrices.length);
+      matrices.forEach((v,n)=>im.setMatrixAt(n,v));im.receiveShadow=true;
+      im.computeBoundingSphere();g.add(im)
+    }
+  }
+  // Landmark designs distinguish the suburbs beyond the original town.
+  const mirador=block(-204,155);park(mirador,-204,155,32,31,"garden");
+  cyl(mirador,"#e5dad2",-204,.35,155,3.1,3.3,.7,32);
+  cyl(mirador,"#59b6db",-204,.73,155,2.6,2.6,.08,32);
+  cyl(mirador,"#d6ebec",-204,1.3,155,.42,.72,2.1,10);
+  gem(mirador,"!#d9fbff",-204,2.5,155,.5,.8);
+  solid.push({x:-204,z:155,w:3,d:3});
+  sign(mirador,"PARQUE MIRADOR",-204,2.5,141,0,7);bake(mirador);
+  const port=block(156,222);park(port,155,220,24,15,"port");
+  box(port,"#508fbd",155,.2,220,19,.1,9);
+  for(let k=0;k<3;k++){box(port,"#f2d4a0",148+k*7,.45,220,4,.65,2.5);box(port,"#bd7661",148+k*7,.9,220,2,1,2)}
+  sign(port,"PUERTO ELYX",155,3,213,0,7);bake(port);
+  const terminal=block(204,200);
+  flat(terminal,"#aebccb",204,200,28,25,.009);
+  for(let dx of [-10,10])box(terminal,"#b4dbe1",204+dx,2.9,200,.5,5.6,17);
+  box(terminal,"#496d98",204,5.8,200,22,1.07,18);
+  box(terminal,"#9ed6e3",204,6.57,200,19,.65,15);
+  for(let dx of [-10,10])solid.push({x:204+dx,z:200,w:.45,d:8.5,tall:true});
+  sign(terminal,"ESTACIÓN NOVA",204,4.8,191,Math.PI,10);
+  bake(terminal);
+  const forest=block(-241,200);park(forest,-241,200,17,29,"garden");
+  sign(forest,"BOSQUE AURORA",-241,2.5,188,0,5);bake(forest);
+  if(!intersects(155,-186,6,6)){
+    const tower=building(root,solid,occluders,155,-186,12,12,45,1);
+    sign(tower,"ZENITH",0,40,6.15,0,10);
+  }
+  for(let d of destinations){
+    let [x,z]=d.pos;
+    if(roads.includes(x))x+=6.3;else if(roads.includes(z))z+=6.3;
+    sign(root,d.name.toUpperCase(),x,3.3,z,0,6);
+  }
+  return (x,z)=>chunks.forEach(c=>c.o.visible=Math.hypot(x-c.x,z-c.z)<159);
 }
 export function urban(root, solid, occluders) {
   const rnd = seed(4902),
     g = node(root),
     lamps = [];
-  const roadc = tile(5, 27, 2),
-    crossc = tile(5, 2, 27),
+  const roadc = tile(5, 62, 2),
+    crossc = tile(5, 2, 62),
     pave = "#c8bab0";
   // Continuous arterial grid punctuated by the original historic center.
   for (const axis of [0, 1])
@@ -185,10 +293,10 @@ export function urban(root, solid, occluders) {
       const segments =
         line === 0
           ? [
-              [-113, -37],
-              [37, 113],
+              [-cityLimit, -37],
+              [37, cityLimit],
             ]
-          : [[-113, 113]];
+          : [[-cityLimit, cityLimit]];
       for (const [lo, hi] of segments) {
         const len = hi - lo,
           mid = (lo + hi) / 2,
@@ -310,6 +418,7 @@ export function urban(root, solid, occluders) {
         }
       bake(block);
     }
+  const updateMetro=outerMetro(root,solid,occluders,rnd);
   for (let i = 1; i < shops.length; i++) store(root, solid, occluders, i);
   // A quiet industrial alley in the far north-east. The door is not labelled on the map until the clue is found.
   const lab = node(root, labDoor[0], 0, labDoor[1] - 6);
@@ -363,20 +472,15 @@ export function urban(root, solid, occluders) {
   bake(plaza);
   bake(g);
   const traffic = makeTraffic();
-  const vehicles = traffic.map((c) => {
-    const o = vehicle(!c.moto, !!(c.paint % 2), c.paint);
-    root.add(o);
-    const driver = person({ skin: c.id % 4 }, c.id % 3);
-    driver.scale.setScalar(c.moto ? 0.83 : 0.68);
-    driver.position.set(
-      c.moto ? 0 : -0.33,
-      c.moto ? 0.27 : 0.34,
-      c.moto ? -0.15 : 0.08,
-    );
-    o.add(driver);
-    return { o, driver };
-  });
-  const ringTraffic = Array.from({ length: 10 }, (_, i) => {
+  const vehicles=Array.from({length:8},(_,v)=>Array.from({length:5},(_,i)=>{
+    const moto=v<4,paint=v%4,o=vehicle(!moto,!!(paint%2),paint);
+    root.add(o);o.visible=false;
+    const driver=person({skin:i%4},i%3);
+    driver.scale.setScalar(moto?.83:.68);
+    driver.position.set(moto?0:-.33,moto?.27:.34,moto?-.15:.08);
+    o.add(driver);return {o,driver};
+  }));
+  const ringTraffic = Array.from({ length: 14 }, (_, i) => {
     const moto = i % 3 === 0,
       o = vehicle(!moto, i % 2 === 0, i % 4);
     root.add(o);
@@ -386,7 +490,7 @@ export function urban(root, solid, occluders) {
     o.add(d);
     return { o, d, moto };
   });
-  const walkers = Array.from({ length: 44 }, (_, i) => {
+  const walkers = Array.from({ length: 34 }, (_, i) => {
     const p = person({ skin: i % 4 }, i % 3);
     root.add(p);
     return p;
@@ -398,24 +502,23 @@ export function urban(root, solid, occluders) {
     last = t;
     tickTraffic(traffic, t, dt, p);
     const visible = (x, z) => Math.hypot(x - p.x, z - p.z) < 67;
-    for (let i = 0; i < traffic.length; i++) {
-      const c = traffic[i],
-        [x, z] = trafficPosition(c),
-        { o, driver } = vehicles[i];
-      o.visible = visible(x, z);
-      if (!o.visible) continue;
-      o.position.set(x, 0, z);
-      o.rotation.y =
-        c.axis === 0 ? (c.d * Math.PI) / 2 : c.d === 1 ? 0 : Math.PI;
-      o.userData.animate(t, c.speed / 7);
-      driver.userData.animate(t, 0, false, 0, true);
+    updateMetro(p.x,p.z);
+    const counts=Array(8).fill(0);
+    for(const row of vehicles)for(const v of row)v.o.visible=false;
+    const nearby=traffic.map(c=>[c,...trafficPosition(c)]).filter(([,x,z])=>visible(x,z)).sort((a,b)=>Math.hypot(a[1]-p.x,a[2]-p.z)-Math.hypot(b[1]-p.x,b[2]-p.z));
+    for(const [c,x,z] of nearby){
+      const v=(c.moto?0:4)+c.paint,i=counts[v]++;
+      if(i>=vehicles[v].length)continue;
+      const {o,driver}=vehicles[v][i];o.visible=true;
+      o.position.set(x,0,z);o.rotation.y=c.axis===0?c.d*Math.PI/2:c.d===1?0:Math.PI;
+      o.userData.animate(t,c.speed/7);driver.userData.animate(t,0,false,0,true);
     }
     ringTraffic.forEach(({ o, d }, i) => {
       const radius = i % 2 === 0 ? 32.25 : 35.75,
         dir = i % 2 === 0 ? 1 : -1;
       let span = radius * 2,
         k =
-          (((t * 5.6 * dir + i * span * 0.8) % (4 * span)) + 4 * span) %
+          (((t * 5.6 * dir + i * span * (8/14)) % (4 * span)) + 4 * span) %
           (4 * span),
         a = Math.floor(k / span),
         f = (k % span) - radius;
@@ -432,36 +535,26 @@ export function urban(root, solid, occluders) {
       o.userData.animate(t, 0.65);
       d.userData.animate(t, 0, false, 0, true);
     });
-    for (let i = 0; i < walkers.length; i++) {
-      let [x, z, yaw] = walkPath(i, t);
-      if (i >= 36) {
-        const r = 29.4,
-          k = (t * (1.14 + (i % 3) * 0.1) + (i - 36) * 29.4) % (8 * r),
-          a = Math.floor(k / (2 * r)),
-          f = (k % (2 * r)) - r;
-        [x, z, yaw] = [
-          [f, -r, Math.PI / 2],
-          [r, f, 0],
-          [-f, r, -Math.PI / 2],
-          [-r, -f, Math.PI],
-        ][a];
-      }
-      const o = walkers[i];
-      o.visible = visible(x, z);
-      if (!o.visible) continue;
-      o.position.set(x, 0.1, z);
-      o.rotation.y = yaw;
-      o.userData.animate(t + i, 0.58, false, 0);
+    const walk=[];
+    for(let i=0;i<300;i++){
+      let [x,z,yaw]=walkPath(i,t);
+      if(i<9){const a=t*.115+i*tau/9; x=Math.sin(a)*6.5;z=Math.cos(a)*6.5;yaw=Math.PI/2+a;}
+      else if(i<24){const r=29.4,k=(t*1.14+i*15.68)%(8*r),a=Math.floor(k/(2*r)),f=k%(2*r)-r;[x,z,yaw]=[[f,-r,Math.PI/2],[r,f,0],[-f,r,-Math.PI/2],[-r,-f,Math.PI]][a]}
+      if(visible(x,z))walk.push([x,z,yaw,i,Math.hypot(x-p.x,z-p.z)]);
     }
+    walk.sort((a,b)=>a[4]-b[4]);
+    walkers.forEach((o,i)=>{
+      o.visible=i<walk.length;if(!o.visible)return;
+      const [x,z,yaw,n]=walk[i];o.position.set(x,.1,z);o.rotation.y=yaw;
+      o.userData.animate(t+n,.58,false,0);
+    });
     const colors = [0xff4e4b, 0xffc445, 0x48ff89],
       names = ["red", "amber", "green"];
-    lamps.forEach((l) =>
-      l.lights.forEach((m, i) =>
-        m.color.set(
-          signal(t, l.x, l.z, l.axis) === names[i] ? colors[i] : 0x2e333d,
-        ),
-      ),
-    );
+    lamps.forEach(l=>{
+      l.o.visible=visible(l.x,l.z);if(!l.o.visible)return;
+      const state=signal(t,l.x,l.z,l.axis);
+      l.lights.forEach((m,i)=>m.color.set(state===names[i]?colors[i]:0x2e333d));
+    });
     gates.forEach(({ o, active, closed }, i) => {
       o.visible = visible(o.position.x, o.position.z);
       const open = isOpen(p, i) && (i !== 0 || p.end);

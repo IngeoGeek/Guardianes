@@ -1,5 +1,6 @@
 import {
   cityLimit,
+  destinations,
   portalSquare,
   portalSites,
   labDoor,
@@ -71,7 +72,7 @@ export function localMap(g) {
     id = r.id,
     shop = p.area === "shop",
     region = r.active,
-    scale = shop ? 2.95 : region ? 1.18 : 0.232;
+    scale = shop ? 2.95 : region ? 1.18 : 26/cityLimit;
   let spots = shop
     ? [
         [0, -3, "Mostrador"],
@@ -80,28 +81,25 @@ export function localMap(g) {
     : region
       ? [r.target]
       : [
-          [0, -21, "Torre"],
-          [0, 17, "Casa"],
-          [-14, 2.3, "Pan"],
-          [3, 0, "Plaza"],
+          [0, 17, "Centro"],
           [...portalSquare, "7 PORTALES"],
-          ...shops.map((s) => [...s.pos, s.name.split(" ").at(-1)]),
+          ...destinations.slice(1).map(s=>[...s.pos,s.name.replace("Distrito ","").replace("Barrio del ","").replace("Parque ","").replace("Bosque de ","")]),
           ...(r.j.progress[0] >= 6 ? [[...labDoor, "Laboratorio"]] : []),
-          ...cargoStops.map(([x, z], i) => [x, z, "P" + (1 + i)]),
+          ...(r.drive ? [[...cargoStops[r.j.delivered % cargoStops.length], "Entrega"]] : []),
         ];
   let map = `<svg viewBox="-28 -28 56 56"><rect x="-27" y="-27" width="54" height="54" rx="3" fill="#294452" stroke="#c89460" stroke-width=".23"/>
- ${!shop && !region ? '<g fill="none" stroke="#879db0">' + roads.map((a) => '<path d="M' + a * scale + " -26V26M-26 " + a * scale + 'H26" stroke-width="1.9"/>').join("") + "</g>" : ""}
+ ${!shop && !region ? '<g fill="none" stroke="#879db0">' + roads.map((a) => '<path d="M' + a * scale + " -26V26M-26 " + a * scale + 'H26" stroke-width=".85"/>').join("") + "</g>" : ""}
  ${g.solid
    .filter((o) => o.tall)
    .map(
      (o) =>
-       `<rect x="${(o.x - o.w) * scale}" y="${(o.z - o.d) * scale}" width="${o.w * 2 * scale}" height="${o.d * 2 * scale}" fill="#bd7b5b"/>`,
+       `<rect x="${(o.x - o.w) * scale}" y="${(o.z - o.d) * scale}" width="${o.w * 2 * scale}" height="${o.d * 2 * scale}" fill="#90a0a9"/>`,
    )
    .join("")}
- ${spots.map(([x, z, label], i) => `<g transform="translate(${x * scale} ${z * scale})"><circle r=".78" fill="#ffb548"/><text stroke="#1c2430" paint-order="stroke" fill="#fff4c9" font-size="${region ? 2.18 : 1.98}" y="-1.24" stroke-width=".6" text-anchor="middle" x="${region ? Math.max(-10, Math.min(10, (-x * scale) / 2)) : i === 4 ? 2.9 : 0}">${label}</text></g>`).join("")}
+ ${spots.map(([x, z, label], i) => `<g transform="translate(${x * scale} ${z * scale})"><circle r=".78" fill="#ffb548"/><text stroke="#1c2430" paint-order="stroke" fill="#fff4c9" font-size="${region ? 2.18 : 1.68}" y="-1.24" stroke-width=".6" text-anchor="middle" x="${region ? Math.max(-10, Math.min(10, (-x * scale) / 2)) : 0}">${label}</text></g>`).join("")}
  <path d="M0 -2.1L1.7 1.8 0 1.2 -1.7 1.8Z" fill="#f9fc58" stroke="#131c36" stroke-width=".4" transform="translate(${p.x * scale} ${p.z * scale}) rotate(${(-p.yaw * 180) / Math.PI})"/></svg>`;
-  return `<div class="mapbox">${map}<div><h3>${shop ? "Tienda" : region ? (p.area === "lab" ? "Laboratorio secreto" : worlds[id].region) : "Lumaria · Tierra"}</h3><p class="detail">${shop ? "Ve al mostrador para comprar o a la puerta para salir." : region ? "Tu objetivo es " + r.target[2] + ". La flecha amarilla eres tú." : "Elige un destino. La huella orienta la cámara hacia él."}</p><div class="stack">
- ${!shop && !region && r.drive ? b("pawguide", "Siguiente entrega", "paw") : !shop && !region && !g.trial ? ["Mercado", "Moto", "Carro", "Meteorito", "Casa", "Siete portales", "Cafetería", "Taller", "Botica", ...(r.j.progress[0] >= 6 ? ["Laboratorio secreto"] : [])].map((label, i) => b("locate:" + i, label, "compass", "slim")).join("") : ""}
+  return `<div class="mapbox ${!shop&&!region?"metroMap":""}">${map}<div><h3>${shop ? "Tienda" : region ? (p.area === "lab" ? "Laboratorio secreto" : worlds[id].region) : "Lumaria · Tierra"}</h3><p class="detail">${shop ? "Ve al mostrador para comprar o a la puerta para salir." : region ? "Tu objetivo es " + r.target[2] + ". La flecha amarilla eres tú." : "510 × 510 m · 5,09× la ciudad anterior. Elige un destino y avanza siguiendo a Solovino."}</p><div class="stack">
+ ${!shop && !region && !g.trial ? (r.drive ? b("delivery", "Siguiente entrega", "paw") : "")+'<h4>Barrios de Lumaria</h4>'+destinations.map((d,i)=>b("district:"+i,d.name,"compass","slim")).join("")+'<h4>Centro y misiones</h4>'+["Mercado", "Moto", "Carro", "Meteorito", "Casa", "Siete portales", "Cafetería", "Taller", "Botica", ...(r.j.progress[0] >= 6 ? ["Laboratorio secreto"] : [])].map((label,i)=>b("locate:"+i,label,"compass","slim")).join("")+'<h4>Nuevas tiendas</h4>'+shops.slice(4).map((s,i)=>b("locateshop:"+(i+4),s.name,"coin","slim")).join("") : ""}
  ${region ? b("pawguide", "Guíame", "paw") : ""}${b("atlas", "Dimensiones", "star", "btn gold")}</div></div></div>`;
 }
 export function shopMenu(p, feedback = "") {

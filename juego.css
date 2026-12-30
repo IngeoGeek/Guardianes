@@ -1910,3 +1910,10 @@ button.version {
 .slot[data-act^='buyitem'] svg {
   margin: 0;
 }
+
+/* Metrópolis: el mapa no debe desaparecer al crecer la lista de destinos. */
+.mapbox.metroMap {align-items:start;}
+.metroMap > svg:first-child {position:sticky;top:0;max-height: min(64vh, 430px);}
+.metroMap .stack {max-height: min(53vh, 380px);overflow-y:auto;padding-right:5px;overscroll-behavior:contain;}
+.metroMap .stack h4 {font-size:.9rem;color:#f6d6a0;margin:12px 0 3px;}
+@media(max-width:720px){.metroMap > svg:first-child{position:static;display:block;max-height:36vh;margin:0 auto;} .metroMap .stack{max-height:35vh;}}

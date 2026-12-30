@@ -311,7 +311,9 @@ export class Game {
         ? streetPath(this.p, goal, this.solid)
         : [];
     if (this.path.length) {
-      this.guide = 85;
+      let length=0,from=[this.p.x,this.p.z];
+      for(const to of this.path){length+=Math.hypot(to[0]-from[0],to[1]-from[1]);from=to;}
+      this.guide=Math.max(85,Math.ceil(length/3.5)+35);
       this.road.manual = 0;
     }
     const [x, z] = this.path[0] || goal;

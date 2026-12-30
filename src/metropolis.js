@@ -1,12 +1,17 @@
 // Shared map & traffic simulation. Five times the old accessible surface.
-export const cityLimit = 113;
+export const cityLimit = 255;
+export const formerLimit = 113;
 export const portalSquare = [-33, -79];
-export const labDoor = [105, -102];
+export const labDoor = [246, -241];
 export const shops = [
   { name: "Mercado Elyx", pos: [9.5, 7.5], stock: [0, 1, 2, 3], icon: "coin" },
   { name: "Cafetería Aurora", pos: [-72, 67], stock: [0, 1, 4], icon: "coin" },
   { name: "Taller Nova", pos: [77, 67], stock: [3, 5, 6], icon: "gear" },
   { name: "Botica Estelar", pos: [-76, -67], stock: [1, 2, 4], icon: "heart" },
+  { name: "Galería Zenith", pos: [151, -155], stock: [2, 3, 5, 6], icon: "gear" },
+  { name: "Mercado Mirador", pos: [-151, 155], stock: [0, 1, 4], icon: "coin" },
+  { name: "Puerto Elyx", pos: [151, 203], stock: [1, 3, 4, 5], icon: "coin" },
+  { name: "Café del Viento", pos: [-201, -155], stock: [0, 1, 4], icon: "heart" },
 ];
 export const portalSites = Array.from({ length: 7 }, (_, i) => {
   const a = Math.PI + (i - 3) * 0.36;
@@ -15,7 +20,17 @@ export const portalSites = Array.from({ length: 7 }, (_, i) => {
     portalSquare[1] + 13 * Math.cos(a),
   ];
 });
-export const roads = [-96, -60, 0, 60, 96];
+export const innerRoads = [-96,-60,0,60,96];
+export const roads = [-228,-180,-132,...innerRoads,132,180,228];
+export const destinations = [
+  {name:'Avenida del Reloj',pos:[0,29],info:'Centro y comercios'},
+  {name:'Distrito Zenith',pos:[132,-157],info:'Rascacielos y galería'},
+  {name:'Parque Mirador',pos:[-180,155],info:'Jardines y mirador'},
+  {name:'Puerto Elyx',pos:[132,203],info:'Zona portuaria y mercado'},
+  {name:'Barrio del Viento',pos:[-204,-180],info:'Viviendas y cafetería'},
+  {name:'Estación Nova',pos:[204,180],info:'Terminal y plataforma'},
+  {name:'Bosque de Aurora',pos:[-228,198],info:'Paseo arbolado'}
+];
 export const hubs = [
   [-96, -96],
   [-60, -60],
@@ -36,7 +51,7 @@ export function signal(t, x, z, axis) {
 // same for both the view and the simulation; red-light queues use stop lines.
 const laneSpecs = [];
 for (const axis of [0, 1])
-  for (const line of [-96, -60, 60, 96]) {
+  for (const line of roads.filter(n=>n!==0)) {
     for (const direction of [-1, 1]) laneSpecs.push({ axis, line, direction });
   }
 for (const direction of [-1, 1])
@@ -48,12 +63,13 @@ const wrap = (s, L) => ((s % L) + L) % L;
 export function makeTraffic() {
   const cars = [];
   laneSpecs.forEach((lane, i) => {
-    const lo = lane.side === 1 ? 34 : -110,
-      hi = lane.side === -1 ? -34 : 110,
+    const lo = lane.side === 1 ? 34 : -252,
+      hi = lane.side === -1 ? -34 : 252,
       len = hi - lo;
-    for (let n = 0; n < (lane.side ? 1 : 3); n++) {
+    const count=lane.side?5:10;
+    for (let n = 0; n < count; n++) {
       const d = lane.direction,
-        s = wrap(i * 23 + (n * len) / 3, len);
+        s = wrap(i * 23 + (n * len) / count, len);
       cars.push({
         id: cars.length,
         lane: i,
@@ -82,6 +98,7 @@ export function trafficPosition(c) {
 export function tickTraffic(cars, t, dt, p) {
   // front-to-back doesn't matter: decisions use previous-frame positions.
   const snapshot = cars.map((c) => c.s);
+  const laneMap=new Map();cars.forEach((c,i)=>{if(!laneMap.has(c.lane))laneMap.set(c.lane,[]);laneMap.get(c.lane).push(i)});
   cars.forEach((c, i) => {
     let v = c.d === 1 ? c.lo + c.s : c.hi - c.s,
       limit = c.cruise;
@@ -102,8 +119,8 @@ export function tickTraffic(cars, t, dt, p) {
       )
         limit = Math.min(limit, Math.max(0, (delta - 0.08) * 2.1));
     }
-    for (let k = 0; k < cars.length; k++)
-      if (k !== i && cars[k].lane === c.lane) {
+    for (let k of laneMap.get(c.lane))
+      if (k !== i) {
         const gap = wrap(snapshot[k] - snapshot[i], c.len);
         if (gap < 15) limit = Math.min(limit, Math.max(0, (gap - 4.1) * 1.65));
       }
@@ -119,30 +136,28 @@ export function tickTraffic(cars, t, dt, p) {
   });
 }
 export function districtName(x, z) {
-  if (Math.max(Math.abs(x), Math.abs(z)) < 32) return "Centro histórico";
+  if (Math.max(Math.abs(x), Math.abs(z)) < 38) return "Centro del Reloj";
+  if(Math.max(Math.abs(x),Math.abs(z))>119){
+    if(z<-116&&x>210)return "Distrito industrial";
+    if(z<-116&&x>0)return "Distrito Zenith";
+    if(z<-116)return "Barrio del Viento";
+    if(z>116&&x>185)return "Estación Nova";
+    if(z>116&&x>0)return "Puerto Elyx";
+    if(z>116&&x<-205)return "Bosque de Aurora";
+    if(z>116)return "Parque Mirador";
+    return x<0?"Paseo del oeste":"Avenida del este"
+  }
   if (z < -56 && x < 0) return "Distrito de los portales";
   if (z < -56) return "Distrito industrial";
   if (z > 56 && x < 0) return "Barrio Aurora";
   if (z > 56) return "Barrio Nova";
   return x < 0 ? "Paseo del oeste" : "Avenida del este";
 }
-export function walkPath(i, t) {
-  const axis = i % 2,
-    line = [-96, -60, 60, 96][Math.floor(i / 2) % 4];
-  const segment = Math.floor(i / 8) % 4,
-    side = Math.floor(i / 4) % 2 ? 1 : -1;
-  const [lo, hi] = [
-      [-96, -60],
-      [-60, 0],
-      [0, 60],
-      [60, 96],
-    ][segment],
-    length = hi - lo - 13;
-  // Walk each pavement continuously, without crossing building footprints or traffic lanes.
-  const progress = wrap(t * (1.08 + (i % 4) * 0.11) + i * 7.9, 2 * length);
-  const dir = progress < length ? 1 : -1,
-    v = lo + 6.5 + (dir === 1 ? progress : 2 * length - progress);
-  return axis === 0
-    ? [v, line + side * 5.0, (dir * Math.PI) / 2]
-    : [line + side * 5.0, v, dir === 1 ? 0 : Math.PI];
+export function walkPath(i,t){
+  const axis=i%2,lines=roads.filter(n=>n!==0),line=lines[Math.floor(i/2)%lines.length];
+  const segment=Math.floor(i/(2*lines.length))%(roads.length-1),side=Math.floor(i/4)%2?1:-1;
+  const lo=roads[segment],hi=roads[segment+1],length=hi-lo-13;
+  const progress=wrap(t*(1.08+(i%4)*.11)+i*7.9,2*length);
+  const dir=progress<length?1:-1,v=lo+6.5+(dir===1?progress:2*length-progress);
+  return axis===0?[v,line+side*5.0,dir*Math.PI/2]:[line+side*5.0,v,dir===1?0:Math.PI]
 }

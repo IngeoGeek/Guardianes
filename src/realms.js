@@ -630,6 +630,7 @@ export const cargoStops = [
   [96, 65],
   [60, -82],
   [-96, -63],
+  [132,-157],[-180,155],[132,203],[-204,-180],[204,180],[-228,198]
 ];
 export const shopItems = [
   ["Pan de miel", 5, "Un pan para recuperar salud."],
